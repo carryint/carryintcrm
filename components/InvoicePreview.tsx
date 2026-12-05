@@ -182,7 +182,7 @@ const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, companyInfo, a
       </div>
 
       {/* Summary Section */}
-      <div className="flex flex-col sm:flex-row print-flex-between-start justify-between items-stretch sm:items-start gap-4 sm:gap-6">
+      <div className="flex flex-col sm:flex-row print-flex-between-start print-avoid-break justify-between items-stretch sm:items-start gap-4 sm:gap-6">
         <div className="flex-1 space-y-3">
           <div className="bg-gray-50 p-3 rounded-xl border border-gray-100">
             <h4 className="text-[10px] font-black text-gray-500 uppercase mb-0.5">Amount in Words</h4>
@@ -288,7 +288,7 @@ const InvoicePreview: React.FC<InvoicePreviewProps> = ({ invoice, companyInfo, a
       )}
 
       {/* Footer */}
-      <div className="mt-4 pt-4 border-t border-gray-100 flex flex-col sm:flex-row print-flex-row justify-between items-start sm:items-end gap-4">
+      <div className="mt-4 pt-4 border-t border-gray-100 flex flex-col sm:flex-row print-flex-row print-avoid-break justify-between items-start sm:items-end gap-4">
         <div className="text-[10px] text-gray-400 max-w-xs">
           <p className="font-bold text-gray-500 mb-0.5">Notes & Terms:</p>
           <p>Please pay within 30 days. Make all cheques payable to {companyInfo.bank.name}. Late payments may incur service charges.</p>

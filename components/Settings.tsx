@@ -25,10 +25,11 @@ import {
   Phone,
   Mail
 } from 'lucide-react';
-import { CompanyInfo, Invoice, Customer, Vendor, User, Expense, AdjustmentNote, Quotation } from '../types';
+import { CompanyInfo, Invoice, Customer, Vendor, User, Expense, AdjustmentNote, Quotation, MonthlySalesClosing } from '../types';
 import Logo from './Logo';
 import { downloadSystemZip, downloadExcelOnly, generateId } from '../utils';
 import { SmartBackupRestore } from './SmartBackupRestore';
+import { uploadFileToStorage, uploadBase64ToStorage, isStorageUrl, isBase64DataUrl } from '../supabaseStorage';
 
 interface SettingsProps {
   companyInfo: CompanyInfo;
@@ -40,6 +41,7 @@ interface SettingsProps {
   expenses: Expense[];
   adjustmentNotes: AdjustmentNote[];
   quotations?: Quotation[];
+  monthlyClosings?: MonthlySalesClosing[];
   onAddUser: (user: User) => void;
   onDeleteUser: (id: string) => void;
   onUpdateUser: (user: User) => void;
@@ -53,15 +55,19 @@ interface SettingsProps {
     companyInfo?: CompanyInfo;
     users?: User[];
     quotations?: Quotation[];
+    monthlyClosings?: MonthlySalesClosing[];
   }) => void;
 }
 
 const Settings: React.FC<SettingsProps> = ({
-  companyInfo, onUpdate, invoices, customers, vendors, users, expenses, adjustmentNotes, quotations = [], onAddUser, onDeleteUser, onUpdateUser, currentUser, onDataRestored
+  companyInfo, onUpdate, invoices, customers, vendors, users, expenses, adjustmentNotes, quotations = [], monthlyClosings = [], onAddUser, onDeleteUser, onUpdateUser, currentUser, onDataRestored
 }) => {
   const [formData, setFormData] = useState<CompanyInfo>(companyInfo);
   const [isSaved, setIsSaved] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+  const [isUploadingSeal, setIsUploadingSeal] = useState(false);
+  const [isMigratingSeal, setIsMigratingSeal] = useState(false);
   const [isAddingUser, setIsAddingUser] = useState(false);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [newUser, setNewUser] = useState<Partial<User>>({ role: 'STAFF' });
@@ -108,13 +114,32 @@ const Settings: React.FC<SettingsProps> = ({
     setTimeout(() => setIsSaved(false), 3000);
   };
 
-  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!isAdmin) {
       alert('Only Administrators can update the company logo.');
       return;
     }
     const file = e.target.files?.[0];
     if (file) {
+      setIsUploadingLogo(true);
+      try {
+        // 1. Attempt upload to Supabase Cloud Storage
+        const uploadRes = await uploadFileToStorage(file, 'logo', 'company_logo');
+        if (uploadRes.url) {
+          const updated = { ...formData, logoUrl: uploadRes.url };
+          setFormData(updated);
+          onUpdate(updated);
+          setIsSaved(true);
+          setTimeout(() => setIsSaved(false), 3000);
+          return;
+        }
+      } catch (storageErr) {
+        console.warn('Storage upload notice for logo, using resilient fallback:', storageErr);
+      } finally {
+        setIsUploadingLogo(false);
+      }
+
+      // 2. Safe local FileReader Data URL fallback if storage is offline / pending bucket creation
       const reader = new FileReader();
       reader.onloadend = () => {
         const newLogoUrl = reader.result as string;
@@ -141,13 +166,39 @@ const Settings: React.FC<SettingsProps> = ({
     setTimeout(() => setIsSaved(false), 3000);
   };
 
-  const handleSealUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleSealUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!isAdmin) {
       alert('Only Administrators can upload or change the official company seal.');
       return;
     }
     const file = e.target.files?.[0];
     if (file) {
+      setIsUploadingSeal(true);
+      try {
+        // 1. Attempt upload to Supabase Cloud Storage (carryint_storage/seal)
+        const uploadRes = await uploadFileToStorage(file, 'seal', 'official_company_seal');
+        if (uploadRes.url) {
+          const updated: CompanyInfo = {
+            ...formData,
+            sealUrl: uploadRes.url,
+            bank: {
+              ...formData.bank,
+              sealUrl: uploadRes.url
+            }
+          };
+          setFormData(updated);
+          onUpdate(updated);
+          setIsSaved(true);
+          setTimeout(() => setIsSaved(false), 3000);
+          return;
+        }
+      } catch (storageErr) {
+        console.warn('Storage upload notice for seal, using resilient fallback:', storageErr);
+      } finally {
+        setIsUploadingSeal(false);
+      }
+
+      // 2. Safe local FileReader Data URL fallback if storage is offline / pending bucket creation
       const reader = new FileReader();
       reader.onloadend = () => {
         const newSealUrl = reader.result as string;
@@ -165,6 +216,33 @@ const Settings: React.FC<SettingsProps> = ({
         setTimeout(() => setIsSaved(false), 3000);
       };
       reader.readAsDataURL(file);
+    }
+  };
+
+  const handleMigrateSealToStorage = async () => {
+    if (!formData.sealUrl || !isBase64DataUrl(formData.sealUrl)) return;
+    setIsMigratingSeal(true);
+    try {
+      const res = await uploadBase64ToStorage(formData.sealUrl, 'seal', 'official_company_seal');
+      if (res.url) {
+        const updated: CompanyInfo = {
+          ...formData,
+          sealUrl: res.url,
+          bank: {
+            ...formData.bank,
+            sealUrl: res.url
+          }
+        };
+        setFormData(updated);
+        onUpdate(updated);
+        alert('Company seal successfully migrated to Supabase Cloud Storage!');
+      } else {
+        alert('Supabase Cloud Storage migration notice: ' + (res.error || 'Please ensure carryint_storage bucket is created.'));
+      }
+    } catch (err: any) {
+      alert('Migration error: ' + (err?.message || err));
+    } finally {
+      setIsMigratingSeal(false);
     }
   };
 
@@ -197,6 +275,7 @@ const Settings: React.FC<SettingsProps> = ({
       expenses,
       adjustmentNotes,
       quotations,
+      monthlyClosings,
       companyInfo,
       users
     };
@@ -442,10 +521,20 @@ const Settings: React.FC<SettingsProps> = ({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
+                    disabled={isUploadingLogo}
                     className="flex items-center gap-2 bg-amber-100 border-2 border-dashed border-amber-300 px-6 py-8 rounded-xl text-amber-800 font-black hover:bg-amber-200 transition-all flex-1 text-center justify-center group"
                   >
-                    <Upload className="group-hover:-translate-y-1 transition-transform" />
-                    <span>Upload Logo Image</span>
+                    {isUploadingLogo ? (
+                      <>
+                        <RefreshCw className="animate-spin text-amber-800" size={20} />
+                        <span>Uploading Logo to Cloud Storage...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="group-hover:-translate-y-1 transition-transform" />
+                        <span>Upload Logo Image</span>
+                      </>
+                    )}
                   </button>
                   <input
                     type="file"
@@ -518,10 +607,20 @@ const Settings: React.FC<SettingsProps> = ({
                       <button
                         type="button"
                         onClick={() => sealInputRef.current?.click()}
+                        disabled={isUploadingSeal}
                         className="flex items-center gap-2 bg-orange-50 border-2 border-dashed border-orange-300 px-6 py-8 rounded-xl text-orange-900 font-black hover:bg-orange-100 transition-all flex-1 text-center justify-center group"
                       >
-                        <Upload className="group-hover:-translate-y-1 transition-transform text-orange-600" />
-                        <span>{formData.sealUrl ? 'Replace Company Seal' : 'Upload Company Seal / Stamp'}</span>
+                        {isUploadingSeal ? (
+                          <>
+                            <RefreshCw className="animate-spin text-orange-600" size={20} />
+                            <span>Uploading to Cloud Storage...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Upload className="group-hover:-translate-y-1 transition-transform text-orange-600" />
+                            <span>{formData.sealUrl ? 'Replace Company Seal' : 'Upload Company Seal / Stamp'}</span>
+                          </>
+                        )}
                       </button>
                       <input
                         type="file"
@@ -562,10 +661,35 @@ const Settings: React.FC<SettingsProps> = ({
                       alt="Company Seal Stamp"
                       className="max-h-24 max-w-[200px] object-contain drop-shadow-sm"
                     />
-                    <span className="text-[10px] font-bold text-emerald-600 mt-2 flex items-center gap-1">
-                      <CheckCircle2 size={12} />
-                      Active Official Seal (All Users)
-                    </span>
+                    <div className="mt-2 flex flex-col items-center gap-1">
+                      {isStorageUrl(formData.sealUrl) ? (
+                        <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
+                          <CheckCircle2 size={12} className="text-emerald-600" />
+                          Supabase Cloud Storage (Optimized)
+                        </span>
+                      ) : (
+                        <div className="flex flex-col items-center gap-1">
+                          <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
+                            <AlertCircle size={12} className="text-amber-600" />
+                            Stored in Database (Base64)
+                          </span>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={handleMigrateSealToStorage}
+                              disabled={isMigratingSeal}
+                              className="text-[10px] bg-orange-600 hover:bg-orange-700 text-white font-bold px-2 py-0.5 rounded-md transition-colors mt-0.5 flex items-center gap-1 shadow-xs"
+                            >
+                              <RefreshCw size={10} className={isMigratingSeal ? 'animate-spin' : ''} />
+                              <span>{isMigratingSeal ? 'Migrating...' : 'Migrate to Cloud Storage'}</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+                      <span className="text-[9px] text-gray-500 font-medium">
+                        Active Official Seal (All Users)
+                      </span>
+                    </div>
                   </div>
                 ) : (
                   <div className="text-center py-4 text-gray-400">

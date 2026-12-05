@@ -155,7 +155,8 @@ const App: React.FC = () => {
         invoicesRes,
         expensesRes,
         adjustmentsRes,
-        quotationsRes
+        quotationsRes,
+        closingsRes
       ] = await Promise.allSettled([
         supabase.from('users').select('*'),
         supabase.from('company_info').select('*'),
@@ -164,7 +165,8 @@ const App: React.FC = () => {
         supabase.from('invoices').select('*'),
         supabase.from('expenses').select('*'),
         supabase.from('adjustment_notes').select('*'),
-        supabase.from('quotations').select('*')
+        supabase.from('quotations').select('*'),
+        supabase.from('monthly_closings').select('*')
       ]);
 
       // Process Users
@@ -273,6 +275,17 @@ const App: React.FC = () => {
       if (quotationsRes.status === 'fulfilled' && quotationsRes.value.data && quotationsRes.value.data.length > 0) {
         setQuotations(quotationsRes.value.data);
         safeStorage.setJSON('carryint_quotations', quotationsRes.value.data);
+      }
+
+      // Process Monthly Sales Closings
+      if (closingsRes.status === 'fulfilled' && closingsRes.value.data && closingsRes.value.data.length > 0) {
+        const liveClosings = (closingsRes.value.data as any[]).map((c: any) => ({
+          ...c,
+          includedInvoiceIds: Array.isArray(c.includedInvoiceIds) ? c.includedInvoiceIds : []
+        })) as MonthlySalesClosing[];
+        liveClosings.sort((a, b) => b.month.localeCompare(a.month));
+        setMonthlyClosings(liveClosings);
+        safeStorage.setJSON('carryint_monthly_closings', liveClosings);
       }
     } catch (error) {
       console.error("Error loading data from Supabase:", error);
@@ -914,7 +927,10 @@ const App: React.FC = () => {
     setQuotations(updated);
     safeStorage.setJSON('carryint_quotations', updated);
     try {
-      await supabase.from('quotations').upsert([quotation]);
+      const { error } = await supabase.from('quotations').upsert([quotation]);
+      if (error) {
+        console.warn('Quotations Supabase sync notice:', error.message);
+      }
     } catch (e) {
       console.warn('Quotations Supabase sync skipped:', e);
     }
@@ -933,7 +949,10 @@ const App: React.FC = () => {
       setQuotations(updated);
       safeStorage.setJSON('carryint_quotations', updated);
       try {
-        await supabase.from('quotations').delete().eq('id', id);
+        const { error } = await supabase.from('quotations').delete().eq('id', id);
+        if (error) {
+          console.warn('Quotations Supabase delete notice:', error.message);
+        }
       } catch (e) {
         console.warn('Quotations Supabase delete skipped:', e);
       }
@@ -1054,6 +1073,7 @@ const App: React.FC = () => {
     companyInfo?: CompanyInfo;
     users?: User[];
     quotations?: Quotation[];
+    monthlyClosings?: MonthlySalesClosing[];
   }) => {
     setInvoices(restored.invoices);
     setCustomers(restored.customers);
@@ -1063,6 +1083,10 @@ const App: React.FC = () => {
     if (restored.quotations) {
       setQuotations(restored.quotations);
       safeStorage.setJSON('carryint_quotations', restored.quotations);
+    }
+    if (restored.monthlyClosings) {
+      setMonthlyClosings(restored.monthlyClosings);
+      safeStorage.setJSON('carryint_monthly_closings', restored.monthlyClosings);
     }
     if (restored.companyInfo) setCompanyInfo(restored.companyInfo);
     if (restored.users && restored.users.length > 0) setUsers(restored.users);
@@ -1248,7 +1272,7 @@ const App: React.FC = () => {
         );
       case 'view-invoice':
         return selectedInvoice ? (
-          <div className="space-y-3">
+          <div className="space-y-3 print:space-y-0">
             <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 mb-2 sm:mb-4 no-print bg-white sm:bg-transparent p-2 sm:p-0 rounded-xl border sm:border-0 border-gray-100 shadow-sm sm:shadow-none">
               <button
                 onClick={() => setActiveTab('invoices')}
@@ -1297,7 +1321,7 @@ const App: React.FC = () => {
         ) : <p>No invoice selected</p>;
       case 'view-receipt':
         return selectedInvoice ? (
-          <div className="space-y-3">
+          <div className="space-y-3 print:space-y-0">
             <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 mb-2 sm:mb-4 no-print bg-white sm:bg-transparent p-2 sm:p-0 rounded-xl border sm:border-0 border-gray-100 shadow-sm sm:shadow-none">
               <button
                 onClick={() => setActiveTab('invoices')}
@@ -2503,6 +2527,7 @@ const App: React.FC = () => {
             expenses={expenses}
             adjustmentNotes={adjustmentNotes}
             quotations={quotations}
+            monthlyClosings={monthlyClosings}
             onAddUser={handleAddUser}
             onDeleteUser={handleDeleteUser}
             onUpdateUser={handleUpdateUser}
@@ -2554,7 +2579,7 @@ const App: React.FC = () => {
 
       <main className={`min-h-screen min-h-[100dvh] w-full flex flex-col flex-1 relative overflow-x-hidden transition-[padding] duration-300 ease-out ${(!isMobileOrShort && isSidebarOpen) ? 'xl:pl-72' : 'pl-0'} ${activeTab === 'view-invoice' ? 'bg-white text-gray-900' : 'crm-black-orange-bg text-white'}`}>
         {/* Oversized Blurred Orange Gradient Circles & Soft Glowing Ambient Light Effects Behind Glass Panels */}
-        <div className={`fixed inset-0 pointer-events-none z-0 overflow-hidden select-none transition-[padding] duration-300 ease-out ${(!isMobileOrShort && isSidebarOpen) ? 'xl:pl-72' : 'pl-0'}`}>
+        <div className={`fixed inset-0 pointer-events-none z-0 overflow-hidden select-none no-print transition-[padding] duration-300 ease-out ${(!isMobileOrShort && isSidebarOpen) ? 'xl:pl-72' : 'pl-0'}`}>
           {/* Orb 1: Warm Orange & Amber Ambient Halo (Top Left) */}
           <div className="absolute -top-32 -left-20 w-[620px] h-[620px] sm:w-[780px] sm:h-[780px] rounded-full bg-gradient-to-br from-orange-500/22 via-amber-500/14 to-transparent blur-[140px] transform -translate-x-1/4" />
 

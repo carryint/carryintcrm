@@ -18,7 +18,7 @@ import {
   FileText,
   Sparkles
 } from 'lucide-react';
-import { Invoice, Customer, Vendor, Expense, AdjustmentNote, CompanyInfo, User, Quotation } from '../types';
+import { Invoice, Customer, Vendor, Expense, AdjustmentNote, CompanyInfo, User, Quotation, MonthlySalesClosing } from '../types';
 import { supabase } from '../supabase';
 import { prepareInvoiceForSupabase } from '../utils';
 import { safeStorage } from '../safeStorage';
@@ -32,6 +32,7 @@ interface SmartBackupRestoreProps {
   currentCompanyInfo: CompanyInfo;
   currentUsers: User[];
   currentQuotations?: Quotation[];
+  currentMonthlyClosings?: MonthlySalesClosing[];
   onDataRestored: (data: {
     invoices: Invoice[];
     customers: Customer[];
@@ -41,6 +42,7 @@ interface SmartBackupRestoreProps {
     companyInfo?: CompanyInfo;
     users?: User[];
     quotations?: Quotation[];
+    monthlyClosings?: MonthlySalesClosing[];
   }) => void;
 }
 
@@ -56,6 +58,7 @@ interface AnalysisResult {
     companyInfo?: CompanyInfo;
     users?: User[];
     quotations?: Quotation[];
+    monthlyClosings?: MonthlySalesClosing[];
   };
   diff: {
     invoices: { totalInBackup: number; missingCount: number; newItems: Invoice[] };
@@ -65,6 +68,7 @@ interface AnalysisResult {
     adjustmentNotes: { totalInBackup: number; missingCount: number; newItems: AdjustmentNote[] };
     users: { totalInBackup: number; missingCount: number; newItems: User[] };
     quotations?: { totalInBackup: number; missingCount: number; newItems: Quotation[] };
+    monthlyClosings?: { totalInBackup: number; missingCount: number; newItems: MonthlySalesClosing[] };
   };
   totalMissingRecords: number;
 }
@@ -78,6 +82,7 @@ export const SmartBackupRestore: React.FC<SmartBackupRestoreProps> = ({
   currentCompanyInfo,
   currentUsers,
   currentQuotations = [],
+  currentMonthlyClosings = [],
   onDataRestored,
 }) => {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -96,6 +101,7 @@ export const SmartBackupRestore: React.FC<SmartBackupRestoreProps> = ({
     const backupAdjustments: AdjustmentNote[] = Array.isArray(parsedData.adjustmentNotes) ? parsedData.adjustmentNotes : [];
     const backupUsers: User[] = Array.isArray(parsedData.users) ? parsedData.users : [];
     const backupQuotations: Quotation[] = Array.isArray(parsedData.quotations) ? parsedData.quotations : [];
+    const backupClosings: MonthlySalesClosing[] = Array.isArray(parsedData.monthlyClosings) ? parsedData.monthlyClosings : [];
 
     // Calculate diffs by ID
     const existingInvoiceIds = new Set(currentInvoices.map((i) => i.id));
@@ -119,6 +125,9 @@ export const SmartBackupRestore: React.FC<SmartBackupRestoreProps> = ({
     const existingQuoteIds = new Set(currentQuotations.map((q) => q.id));
     const missingQuotations = backupQuotations.filter((q) => !existingQuoteIds.has(q.id));
 
+    const existingClosingIds = new Set(currentMonthlyClosings.map((c) => c.id || c.month));
+    const missingClosings = backupClosings.filter((c) => !existingClosingIds.has(c.id || c.month));
+
     const totalMissing =
       missingInvoices.length +
       missingCustomers.length +
@@ -126,7 +135,8 @@ export const SmartBackupRestore: React.FC<SmartBackupRestoreProps> = ({
       missingExpenses.length +
       missingAdjustments.length +
       missingUsers.length +
-      missingQuotations.length;
+      missingQuotations.length +
+      missingClosings.length;
 
     setAnalysis({
       fileName,
@@ -140,6 +150,7 @@ export const SmartBackupRestore: React.FC<SmartBackupRestoreProps> = ({
         companyInfo: parsedData.companyInfo,
         users: backupUsers,
         quotations: backupQuotations,
+        monthlyClosings: backupClosings,
       },
       diff: {
         invoices: { totalInBackup: backupInvoices.length, missingCount: missingInvoices.length, newItems: missingInvoices },
@@ -149,6 +160,7 @@ export const SmartBackupRestore: React.FC<SmartBackupRestoreProps> = ({
         adjustmentNotes: { totalInBackup: backupAdjustments.length, missingCount: missingAdjustments.length, newItems: missingAdjustments },
         users: { totalInBackup: backupUsers.length, missingCount: missingUsers.length, newItems: missingUsers },
         quotations: { totalInBackup: backupQuotations.length, missingCount: missingQuotations.length, newItems: missingQuotations },
+        monthlyClosings: { totalInBackup: backupClosings.length, missingCount: missingClosings.length, newItems: missingClosings },
       },
       totalMissingRecords: totalMissing,
     });
@@ -218,6 +230,7 @@ export const SmartBackupRestore: React.FC<SmartBackupRestoreProps> = ({
       let finalAdjustments: AdjustmentNote[] = [];
       let finalUsers: User[] = [];
       let finalQuotations: Quotation[] = [];
+      let finalMonthlyClosings: MonthlySalesClosing[] = [];
 
       if (mode === 'merge') {
         // Map by ID to preserve all records and upsert incoming
@@ -252,6 +265,12 @@ export const SmartBackupRestore: React.FC<SmartBackupRestoreProps> = ({
           backup.quotations.forEach((q) => quoteMap.set(q.id, { ...quoteMap.get(q.id), ...q }));
         }
         finalQuotations = Array.from(quoteMap.values());
+
+        const closingMap = new Map(currentMonthlyClosings.map((c) => [c.id || c.month, c]));
+        if (backup.monthlyClosings && backup.monthlyClosings.length > 0) {
+          backup.monthlyClosings.forEach((c) => closingMap.set(c.id || c.month, { ...closingMap.get(c.id || c.month), ...c }));
+        }
+        finalMonthlyClosings = Array.from(closingMap.values());
       } else {
         // Overwrite
         finalInvoices = backup.invoices;
@@ -261,6 +280,7 @@ export const SmartBackupRestore: React.FC<SmartBackupRestoreProps> = ({
         finalAdjustments = backup.adjustmentNotes;
         finalUsers = backup.users && backup.users.length > 0 ? backup.users : currentUsers;
         finalQuotations = backup.quotations && backup.quotations.length > 0 ? backup.quotations : currentQuotations;
+        finalMonthlyClosings = backup.monthlyClosings && backup.monthlyClosings.length > 0 ? backup.monthlyClosings : currentMonthlyClosings;
       }
 
       // Step 1: Upload to Supabase Cloud & Local Cache
@@ -295,6 +315,14 @@ export const SmartBackupRestore: React.FC<SmartBackupRestoreProps> = ({
           console.warn('Quotations table sync bypassed', e);
         }
         safeStorage.setJSON('carryint_quotations', finalQuotations);
+      }
+      if (finalMonthlyClosings.length > 0) {
+        try {
+          await supabase.from('monthly_closings').upsert(finalMonthlyClosings);
+        } catch (e) {
+          console.warn('Monthly closings table sync bypassed', e);
+        }
+        safeStorage.setJSON('carryint_monthly_closings', finalMonthlyClosings);
       }
 
       setRestoreProgress('Syncing expenses & settings...');
@@ -344,6 +372,7 @@ export const SmartBackupRestore: React.FC<SmartBackupRestoreProps> = ({
         companyInfo: backup.companyInfo,
         users: finalUsers,
         quotations: finalQuotations,
+        monthlyClosings: finalMonthlyClosings,
       });
 
       setSuccessMsg(

@@ -3,6 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { ArrowLeft, Users, Plus, Search, PieChart, FileText, Download, Printer, Trash2, Edit, ChevronDown, Building2, UserCheck, LayoutList, TrendingUp, AlertCircle } from 'lucide-react';
 import { Customer, Invoice, AdjustmentNote } from '../types';
 import { formatCurrency, generateId, sortInvoicesByNewestCreated } from '../utils';
+import CaseAwareField from './CaseAwareField';
 
 interface CustomerManagementProps {
   customers: Customer[];
@@ -607,7 +608,7 @@ const CustomerManagement: React.FC<CustomerManagementProps> = ({ customers, invo
 
   const renderAddForm = () => (
     <div className="bg-white p-5 sm:p-6 rounded-2xl shadow-xl border-2 border-orange-500 animate-in fade-in slide-in-from-top-4">
-      <div className="flex items-center gap-2 mb-4">
+      <div className="flex items-center gap-2 mb-1">
         {newCustomer.type === 'CREDIT'
           ? <Building2 size={20} className="text-purple-600" />
           : <UserCheck size={20} className="text-blue-600" />
@@ -621,41 +622,59 @@ const CustomerManagement: React.FC<CustomerManagementProps> = ({ customers, invo
           }
         </h3>
       </div>
+      <p className="text-[11px] text-gray-500 mb-4">
+        Select text in Name or Address to toggle <span className="font-bold text-orange-600">Capital</span> / <span className="font-bold text-slate-700">Small</span> / <span className="font-bold text-slate-700">Title</span> case, or use quick toggles.
+      </p>
       <form onSubmit={handleSubmit} className="space-y-4">
-        <input
+        <CaseAwareField
+          as="input"
+          label="Full Legal Name"
           placeholder="Full Legal Name"
           required
           className={inputClass}
           value={newCustomer.name || ''}
-          onChange={e => setNewCustomer({ ...newCustomer, name: e.target.value })}
+          onChange={val => setNewCustomer({ ...newCustomer, name: val })}
         />
-        <select
-          className={inputClass}
-          value={newCustomer.type || 'ONE_TIME'}
-          onChange={e => setNewCustomer({ ...newCustomer, type: e.target.value as any })}
-        >
-          <option value="ONE_TIME" className="bg-white">One-Time Customer</option>
-          <option value="CREDIT" className="bg-white">Commercial / Credit Client</option>
-        </select>
-        <textarea
+        <div className="space-y-1">
+          <label className="text-[11px] font-black text-gray-600 uppercase tracking-wider">Client Type</label>
+          <select
+            className={inputClass}
+            value={newCustomer.type || 'ONE_TIME'}
+            onChange={e => setNewCustomer({ ...newCustomer, type: e.target.value as any })}
+          >
+            <option value="ONE_TIME" className="bg-white">One-Time Customer</option>
+            <option value="CREDIT" className="bg-white">Commercial / Credit Client</option>
+          </select>
+        </div>
+        <CaseAwareField
+          as="textarea"
+          label="Complete Address"
           placeholder="Complete Address"
           required
           className={`${inputClass} h-24`}
           value={newCustomer.address || ''}
-          onChange={e => setNewCustomer({ ...newCustomer, address: e.target.value })}
+          onChange={val => setNewCustomer({ ...newCustomer, address: val })}
         />
-        <input
-          placeholder="Contact Number"
-          required
-          className={inputClass}
-          value={newCustomer.contact || ''}
-          onChange={e => setNewCustomer({ ...newCustomer, contact: e.target.value })}
-        />
-        <input
+        <div className="space-y-1">
+          <label className="text-[11px] font-black text-gray-600 uppercase tracking-wider">
+            Contact Number<span className="text-orange-600 ml-0.5">*</span>
+          </label>
+          <input
+            placeholder="Contact Number"
+            required
+            className={inputClass}
+            value={newCustomer.contact || ''}
+            onChange={e => setNewCustomer({ ...newCustomer, contact: e.target.value })}
+          />
+        </div>
+        <CaseAwareField
+          as="input"
+          label="VAT/TRN Number (Optional)"
           placeholder="VAT/TRN Number (Optional)"
           className={inputClass}
           value={newCustomer.vatNumber || ''}
-          onChange={e => setNewCustomer({ ...newCustomer, vatNumber: e.target.value })}
+          onChange={val => setNewCustomer({ ...newCustomer, vatNumber: val })}
+          showQuickToggle={false}
         />
         <div className="flex gap-2 pt-2">
           <button type="submit" className="flex-1 bg-orange-600 text-white font-black py-3 rounded-xl hover:bg-orange-700 transition-colors shadow-md">

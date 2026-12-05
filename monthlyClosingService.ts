@@ -1,5 +1,6 @@
 import { Invoice, Expense, AdjustmentNote, MonthlySalesClosing } from './types';
 import { safeStorage } from './safeStorage';
+import { supabase } from './supabase';
 
 export const CLOSINGS_STORAGE_KEY = 'carryint_monthly_closings';
 
@@ -11,7 +12,68 @@ export const getStoredMonthlyClosings = (): MonthlySalesClosing[] => {
 };
 
 /**
- * Saves or updates a monthly sales closing record in storage
+ * Asynchronously syncs a monthly sales closing record to Supabase Cloud
+ */
+export const syncMonthlyClosingToSupabase = async (closing: MonthlySalesClosing): Promise<boolean> => {
+  try {
+    const payload = {
+      id: closing.id,
+      month: closing.month,
+      monthName: closing.monthName,
+      startDate: closing.startDate,
+      cutoffDate: closing.cutoffDate,
+      closedAt: closing.closedAt,
+      closedBy: closing.closedBy,
+      closedByName: closing.closedByName,
+      updatedAt: closing.updatedAt || new Date().toISOString(),
+      updatedBy: closing.updatedBy,
+      updatedByName: closing.updatedByName,
+      totalRevenue: closing.totalRevenue,
+      grossProfit: closing.grossProfit,
+      vendorPayments: closing.vendorPayments,
+      commissionPayments: closing.commissionPayments,
+      companyExpenses: closing.companyExpenses,
+      netProfit: closing.netProfit,
+      closingBalance: closing.closingBalance,
+      notes: closing.notes || '',
+      isClosed: closing.isClosed,
+      includedInvoiceIds: closing.includedInvoiceIds || []
+    };
+
+    const { error } = await supabase.from('monthly_closings').upsert([payload]);
+    if (error) {
+      console.warn('[monthlyClosingService] Supabase sync notice:', error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('[monthlyClosingService] Supabase sync exception:', err);
+    return false;
+  }
+};
+
+/**
+ * Removes or re-opens a closed monthly sales cycle in Supabase
+ */
+export const removeMonthlyClosingFromSupabase = async (monthOrId: string): Promise<boolean> => {
+  try {
+    const { error } = await supabase
+      .from('monthly_closings')
+      .delete()
+      .or(`id.eq.${monthOrId},month.eq.${monthOrId}`);
+    if (error) {
+      console.warn('[monthlyClosingService] Supabase delete notice:', error.message);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn('[monthlyClosingService] Supabase delete exception:', err);
+    return false;
+  }
+};
+
+/**
+ * Saves or updates a monthly sales closing record in multi-tier storage and syncs with Supabase
  */
 export const saveMonthlyClosingToStorage = (closing: MonthlySalesClosing): MonthlySalesClosing[] => {
   const current = getStoredMonthlyClosings();
@@ -28,16 +90,28 @@ export const saveMonthlyClosingToStorage = (closing: MonthlySalesClosing): Month
   // Sort descending by month
   updated.sort((a, b) => b.month.localeCompare(a.month));
   safeStorage.setJSON(CLOSINGS_STORAGE_KEY, updated);
+
+  // Seamless cloud sync in background
+  syncMonthlyClosingToSupabase(closing).catch(err => {
+    console.warn('[monthlyClosingService] Background Supabase sync error:', err);
+  });
+
   return updated;
 };
 
 /**
- * Removes or re-opens a closed monthly sales cycle
+ * Removes or re-opens a closed monthly sales cycle across all storage tiers and Supabase
  */
 export const reopenMonthlyClosingInStorage = (monthOrId: string): MonthlySalesClosing[] => {
   const current = getStoredMonthlyClosings();
   const updated = current.filter(c => c.month !== monthOrId && c.id !== monthOrId);
   safeStorage.setJSON(CLOSINGS_STORAGE_KEY, updated);
+
+  // Seamless cloud delete/reopen in background
+  removeMonthlyClosingFromSupabase(monthOrId).catch(err => {
+    console.warn('[monthlyClosingService] Background Supabase reopen error:', err);
+  });
+
   return updated;
 };
 
