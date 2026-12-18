@@ -8,6 +8,7 @@
 // ==============================================================================
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+import nodemailer from 'npm:nodemailer@6.9.16';
 
 const DEFAULT_COMPANY_INBOX = 'info@carryint.com';
 
@@ -194,53 +195,114 @@ Deno.serve(async (req: Request) => {
       ? [inReplyTo]
       : [];
 
-    let token: string;
-    try {
-      token = await getMicrosoftGraphToken();
-    } catch (cfgErr: any) {
-      return new Response(
-        JSON.stringify({
-          error: cfgErr?.message || 'Outlook Graph credentials missing.',
-          needsSetup: true,
-        }),
-        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
+    const useSmtp = Boolean(Deno.env.get('SMTP_USER') && Deno.env.get('SMTP_PASS'));
+    let actualSentFrom = fromEmail;
 
-    // Build RFC 5322 MIME payload and send from the sales representative's Outlook mailbox
-    const mimeRaw = buildThreadedMimeMessage({
-      fromEmail,
-      fromName,
-      toEmail,
-      ccEmails,
-      subject,
-      htmlBody: bodyHtml,
-      messageId: newMessageId,
-      inReplyTo,
-      references: prevReferences,
-    });
-    const mimeBase64 = encodeBase64Utf8(mimeRaw);
+    if (useSmtp) {
+      const host = Deno.env.get('SMTP_HOST') || 'smtp.office365.com';
+      const port = Number(Deno.env.get('SMTP_PORT') || '587');
+      const smtpUser = (Deno.env.get('SMTP_USER') || '').trim().toLowerCase();
+      const smtpPass = Deno.env.get('SMTP_PASS') || '';
 
-    const sendRes = await fetch(
-      `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(fromEmail)}/sendMail`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'text/plain',
-        },
-        body: mimeBase64,
+      const transporter = nodemailer.createTransport({
+        host,
+        port,
+        secure: port === 465,
+        requireTLS: port === 587,
+        auth: { user: smtpUser, pass: smtpPass },
+        tls: { minVersion: 'TLSv1.2' },
+      });
+
+      const baseMail = {
+        to: toEmail,
+        cc: ccEmails,
+        subject,
+        html: bodyHtml,
+        text: bodyText || undefined,
+        messageId: newMessageId,
+        ...(inReplyTo ? { inReplyTo } : {}),
+        ...(prevReferences.length > 0 ? { references: prevReferences } : {}),
+        replyTo: `"${fromName}" <${fromEmail}>`,
+      };
+
+      try {
+        // Attempt sending directly From the sales representative's email (works when Send As is enabled or matches SMTP_USER)
+        await transporter.sendMail({
+          ...baseMail,
+          from: `"${fromName}" <${fromEmail}>`,
+        });
+      } catch (smtpErr: any) {
+        const msg = String(smtpErr?.message || '');
+        // If Exchange Online blocks Send-As for a different rep mailbox, fall back cleanly to SMTP_USER with Rep in Display Name, Reply-To & CC
+        if (fromEmail !== smtpUser && /550|5\.7\.60|SendAsDenied|not have permissions|sender/i.test(msg)) {
+          actualSentFrom = smtpUser;
+          const fallbackCc = Array.from(new Set([...ccEmails, fromEmail]));
+          await transporter.sendMail({
+            ...baseMail,
+            from: `"${fromName} (Carryint)" <${smtpUser}>`,
+            cc: fallbackCc,
+            replyTo: `"${fromName}" <${fromEmail}>`,
+          });
+        } else {
+          return new Response(
+            JSON.stringify({
+              error: `GoDaddy Microsoft 365 SMTP send failed: ${msg}`,
+            }),
+            { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+          );
+        }
       }
-    );
+    } else {
+      let token: string;
+      try {
+        token = await getMicrosoftGraphToken();
+      } catch (cfgErr: any) {
+        return new Response(
+          JSON.stringify({
+            error:
+              cfgErr?.message ||
+              'Neither GoDaddy M365 SMTP (SMTP_USER/SMTP_PASS) nor Microsoft Graph secrets are configured.',
+            needsSetup: true,
+          }),
+          { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
 
-    if (!sendRes.ok) {
-      const errText = await sendRes.text();
-      return new Response(
-        JSON.stringify({
-          error: `Microsoft Graph Outlook send failed for ${fromEmail}: ${errText}`,
-        }),
-        { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      // Build RFC 5322 MIME payload and send from the sales representative's Outlook mailbox
+      const mimeRaw = buildThreadedMimeMessage({
+        fromEmail,
+        fromName,
+        toEmail,
+        ccEmails,
+        subject,
+        htmlBody: bodyHtml,
+        messageId: newMessageId,
+        inReplyTo,
+        references: prevReferences,
+      });
+      const mimeBase64 = encodeBase64Utf8(mimeRaw);
+
+      const sendRes = await fetch(
+        `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(fromEmail)}/sendMail`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'text/plain',
+          },
+          body: mimeBase64,
+        }
       );
+
+      if (!sendRes.ok) {
+        const errText = await sendRes.text();
+        return new Response(
+          JSON.stringify({
+            error: `Microsoft Graph Outlook send failed for ${fromEmail}: ${errText}`,
+          }),
+          { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
     }
 
     // Update enquiry thread log in Supabase
@@ -299,6 +361,7 @@ Deno.serve(async (req: Request) => {
         messageId: newMessageId,
         conversationId: payload.conversationId || null,
         ccEmails,
+        sentFrom: actualSentFrom,
       }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );

@@ -8,6 +8,7 @@
 // ==============================================================================
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
+import nodemailer from 'npm:nodemailer@6.9.16';
 
 const ALLOWED_SERVICES = new Set([
   'Air Cargo',
@@ -39,24 +40,20 @@ function buildCorsHeaders(origin: string | null): Record<string, string> {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  const defaultAllowed = [
-    'https://carryint.com',
-    'https://www.carryint.com',
-    'https://carryint.github.io',
-    'http://localhost:3000',
-    'http://localhost:5173',
-  ];
-
-  const allowList = configured.length > 0 ? configured : defaultAllowed;
-  const allowOrigin =
-    origin && (allowList.includes('*') || allowList.includes(origin))
-      ? origin
-      : allowList[0] || 'https://carryint.com';
+  let allowOrigin = '*';
+  if (configured.length > 0) {
+    allowOrigin =
+      origin && (configured.includes('*') || configured.includes(origin))
+        ? origin
+        : configured[0];
+  } else if (origin) {
+    allowOrigin = origin;
+  }
 
   return {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Accept, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Accept, Authorization, apikey',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin',
     'X-Content-Type-Options': 'nosniff',
@@ -98,10 +95,57 @@ async function getMicrosoftGraphToken(): Promise<string> {
   return data.access_token;
 }
 
+async function sendViaSmtp(params: {
+  companyInbox: string;
+  customerEmail: string;
+  subject: string;
+  htmlBody: string;
+  includeCompanyCc: boolean;
+  messageId: string;
+}): Promise<{ internetMessageId: string; conversationId: string }> {
+  const host = Deno.env.get('SMTP_HOST') || 'smtp.office365.com';
+  const port = Number(Deno.env.get('SMTP_PORT') || '587');
+  const user = (Deno.env.get('SMTP_USER') || '').trim();
+  const pass = Deno.env.get('SMTP_PASS') || '';
+
+  if (!user || !pass) {
+    throw new Error('SMTP credentials (SMTP_USER, SMTP_PASS) are not configured.');
+  }
+
+  const transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    requireTLS: port === 587,
+    auth: { user, pass },
+    tls: { minVersion: 'TLSv1.2' },
+  });
+
+  const fromAddress = user;
+  const ccList = params.includeCompanyCc
+    ? Array.from(new Set([params.companyInbox, fromAddress].filter(Boolean)))
+    : [];
+
+  const info = await transporter.sendMail({
+    from: `"Carryint Logistics" <${fromAddress}>`,
+    to: params.customerEmail,
+    ...(ccList.length > 0 ? { cc: ccList } : {}),
+    replyTo: `"Carryint Logistics" <${params.companyInbox}>`,
+    subject: stripHeaderInjection(params.subject),
+    html: params.htmlBody,
+    messageId: params.messageId,
+  });
+
+  return {
+    internetMessageId: info?.messageId || params.messageId,
+    conversationId: '',
+  };
+}
+
 /**
- * Creates a draft in info@carryint.com's mailbox to obtain Exchange's genuine
- * internetMessageId & conversationId, then sends it immediately.
- * Customer is in To, info@carryint.com is in CC so both confirmation + company
+ * Dispatches Email #1 via GoDaddy Microsoft 365 SMTP (preferred when SMTP_USER/SMTP_PASS
+ * are configured) or Microsoft Graph API (when AZURE_* secrets are configured).
+ * Customer is in To and info@carryint.com is in CC so both confirmation + company
  * quote-received alert live on the exact same connected Outlook thread.
  */
 async function sendRootOutlookConfirmation(params: {
@@ -110,7 +154,12 @@ async function sendRootOutlookConfirmation(params: {
   subject: string;
   htmlBody: string;
   includeCompanyCc: boolean;
+  messageId: string;
 }): Promise<{ internetMessageId: string; conversationId: string }> {
+  if (Deno.env.get('SMTP_USER') && Deno.env.get('SMTP_PASS')) {
+    return await sendViaSmtp(params);
+  }
+
   const token = await getMicrosoftGraphToken();
   const mailbox = encodeURIComponent(params.companyInbox);
 
@@ -529,6 +578,7 @@ Deno.serve(async (req: Request) => {
       companyInbox,
     });
 
+    const generatedRootMsgId = `<enq-${enquiryId}@carryint.com>`;
     let emailSent = false;
     let emailError = '';
     try {
@@ -538,10 +588,11 @@ Deno.serve(async (req: Request) => {
         subject: threadSubject,
         htmlBody: confirmationHtml,
         includeCompanyCc: cfg?.autoNotifyCompany !== false,
+        messageId: generatedRootMsgId,
       });
 
       emailSent = true;
-      const rootMsgId = sent.internetMessageId || `<${enquiryId}@carryint.com>`;
+      const rootMsgId = sent.internetMessageId || generatedRootMsgId;
       const logEntry = {
         id: crypto.randomUUID(),
         direction: 'OUTBOUND_AUTO',
