@@ -1505,7 +1505,7 @@ END $$;`;
               ) : (
                 /* Compact Interactive Visual Preview of the WordPress Form */
                 <div className="bg-slate-100 p-4 rounded-xl border border-gray-200">
-                  <div className="max-w-[620px] mx-auto bg-white rounded-xl border border-gray-200 border-t-4 border-t-orange-600 p-4 shadow-md space-y-2.5">
+                  <div className="max-w-[700px] mx-auto bg-white rounded-xl border border-gray-200 border-t-4 border-t-orange-600 p-4 shadow-md space-y-2.5">
                     <div className="flex items-center justify-between border-b border-gray-100 pb-2">
                       <h4 className="text-base font-black text-slate-900">
                         Get Your Free Shipping Quote

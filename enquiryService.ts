@@ -529,7 +529,7 @@ export const generateWordPressIframeEmbedHtml = (): string => `<!-- CARRYINT FRE
   src="${HOSTED_QUOTE_FORM_URL}"
   title="Carryint Free Shipping Quote Form"
   scrolling="no"
-  style="width:100%;max-width:640px;height:550px;border:0;border-radius:12px;display:block;margin:0 auto;overflow:hidden;background:transparent;"
+  style="width:100%;max-width:720px;height:550px;border:0;border-radius:12px;display:block;margin:0 auto;overflow:hidden;background:transparent;"
   loading="lazy"
   referrerpolicy="strict-origin-when-cross-origin"
 ></iframe>`;
@@ -551,21 +551,21 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
 
   /* Compact, WordPress-safe CSS (zero blank lines so wpautop never injects <p>/<br>) */
   const cssBlock = [
-    '.cint-qf-wrap{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;max-width:620px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-top:4px solid #ea580c;border-radius:14px;padding:18px 20px;box-shadow:0 10px 28px rgba(15,23,42,.08);color:#0f172a;}',
+    '.cint-qf-wrap{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;max-width:700px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-top:4px solid #ea580c;border-radius:14px;padding:16px 20px;box-shadow:0 10px 28px rgba(15,23,42,.08);color:#0f172a;}',
     '.cint-qf-wrap *,.cint-qf-wrap *::before,.cint-qf-wrap *::after{box-sizing:border-box;}',
     '.cint-qf-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #f1f5f9;}',
     '.cint-qf-badge{display:inline-block;background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:999px;}',
     '.cint-qf-title{margin:0;font-size:17px;line-height:1.25;font-weight:800;color:#0f172a;}',
-    '.cint-qf-grid{display:grid;grid-template-columns:1fr;gap:10px;}',
-    '.cint-qf-row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}',
-    '.cint-qf-field{display:flex;flex-direction:column;gap:4px;position:relative;}',
+    '.cint-qf-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;}',
+    '.cint-qf-row-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end;}',
+    '.cint-qf-field{display:flex;flex-direction:column;gap:4px;position:relative;min-width:0;width:100%;}',
     '.cint-qf-label-row{display:flex;align-items:center;justify-content:space-between;gap:6px;}',
     '.cint-qf-label{font-size:12px;font-weight:700;color:#1e293b;display:flex;align-items:center;gap:3px;}',
     '.cint-qf-req{color:#dc2626;font-weight:800;}',
     '.cint-qf-opt{color:#64748b;font-weight:500;font-size:11px;}',
     '.cint-qf-geo-tag{font-size:10px;font-weight:700;color:#ea580c;background:#fff7ed;border:1px solid #fed7aa;padding:1px 6px;border-radius:999px;white-space:nowrap;}',
     '.cint-qf-input-wrap{position:relative;}',
-    '.cint-qf-input,.cint-qf-select{width:100%;padding:8px 11px;font-size:13px;line-height:1.35;color:#0f172a;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;outline:none;transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease;}',
+    '.cint-qf-input,.cint-qf-select{display:block;width:100%;height:36px;padding:0 11px;font-family:inherit;font-size:13px;line-height:1.3;color:#0f172a;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;outline:none;margin:0;transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease;}',
     '.cint-qf-input:focus,.cint-qf-select:focus{background:#fff;border-color:#ea580c;box-shadow:0 0 0 3px rgba(234,88,12,.15);}',
     '.cint-qf-ac-list{display:none;position:absolute;left:0;right:0;top:calc(100% + 3px);z-index:9999;background:#fff;border:1.5px solid #fdba74;border-radius:10px;box-shadow:0 14px 30px rgba(15,23,42,.16);max-height:210px;overflow-y:auto;padding:4px;}',
     '.cint-qf-ac-list.is-open{display:block;}',
