@@ -52,6 +52,7 @@ import {
   checkEnquiryBackendHealth,
   generateEnquiryNumber,
   generateWordPressEnquiryFormHtml,
+  generateWordPressIframeEmbedHtml,
   renderSignatureHtml,
   searchAddressSuggestionsFree,
   sendThreadedOutlookReply,
@@ -153,6 +154,7 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
   const [configDraft, setConfigDraft] = useState<EnquiryAutomationConfig>(automationConfig);
   const [configSavedNotice, setConfigSavedNotice] = useState(false);
   const [wpViewMode, setWpViewMode] = useState<'code' | 'preview'>('code');
+  const [embedFormat, setEmbedFormat] = useState<'iframe' | 'inline'>('iframe');
   const [copiedHtml, setCopiedHtml] = useState(false);
   const [copiedSql, setCopiedSql] = useState(false);
   const [showSetupSteps, setShowSetupSteps] = useState(false);
@@ -367,10 +369,13 @@ END $$;`;
     return { total, newCount, quotedCount, wonCount };
   }, [enquiries]);
 
-  // Generated WordPress HTML
+  // Generated WordPress HTML (Iframe recommended for WordPress.com & Elementor; Inline for self-hosted WP)
   const wordPressHtml = useMemo(
-    () => generateWordPressEnquiryFormHtml(configDraft),
-    [configDraft]
+    () =>
+      embedFormat === 'iframe'
+        ? generateWordPressIframeEmbedHtml()
+        : generateWordPressEnquiryFormHtml(configDraft),
+    [embedFormat, configDraft]
   );
 
   // Open Threaded Outlook Quote Composer for an enquiry
@@ -1403,6 +1408,38 @@ END $$;`;
 
               {wpViewMode === 'code' ? (
                 <div className="space-y-3">
+                  {/* Embed Type Switcher */}
+                  <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-xl bg-slate-100 border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setEmbedFormat('iframe')}
+                      className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                        embedFormat === 'iframe'
+                          ? 'bg-orange-600 text-white shadow-sm'
+                          : 'text-slate-700 hover:bg-white'
+                      }`}
+                    >
+                      WordPress.com / Elementor Safe Embed (Recommended)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEmbedFormat('inline')}
+                      className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        embedFormat === 'inline'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-700 hover:bg-white'
+                      }`}
+                    >
+                      Self-Hosted Full Inline HTML
+                    </button>
+                  </div>
+
+                  {embedFormat === 'iframe' && (
+                    <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 font-medium">
+                      <strong>Why Recommended:</strong> WordPress.com &amp; Jetpack strip inline <code>&lt;script&gt;</code> tags. This clean 1-tag <code>&lt;iframe&gt;</code> embed never gets stripped, never reloads your tab, and auto-syncs any CRM settings you save here!
+                    </div>
+                  )}
+
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
@@ -1410,7 +1447,7 @@ END $$;`;
                       className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer"
                     >
                       {copiedHtml ? <Check size={14} /> : <Copy size={14} />}
-                      {copiedHtml ? 'Copied WordPress HTML!' : 'Copy WordPress HTML Code'}
+                      {copiedHtml ? 'Copied WordPress Embed Code!' : 'Copy WordPress Embed Code'}
                     </button>
                     <button
                       type="button"
@@ -1420,12 +1457,20 @@ END $$;`;
                       <Download size={14} />
                       Download .html
                     </button>
+                    <a
+                      href="https://carryint.github.io/carryintcrm/quote-form.html"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                    >
+                      Open Live Form <ExternalLink size={13} />
+                    </a>
                   </div>
 
                   <textarea
                     readOnly
                     value={wordPressHtml}
-                    rows={18}
+                    rows={embedFormat === 'iframe' ? 9 : 18}
                     className="w-full font-mono text-[11px] leading-relaxed bg-slate-950 text-amber-100 p-4 rounded-xl border border-slate-800 outline-none resize-y"
                   />
                 </div>

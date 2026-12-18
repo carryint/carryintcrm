@@ -504,6 +504,23 @@ export const searchAddressSuggestionsFree = async (
  * with Google Maps Places + Postal Code single-line autocomplete (plus automatic free
  * fallback) and resilient submission (Edge Function primary + direct Supabase fallback).
  */
+export const HOSTED_QUOTE_FORM_URL = 'https://carryint.github.io/carryintcrm/quote-form.html';
+
+/**
+ * Generates the recommended 1-tag WordPress.com / Elementor-safe iframe embed snippet.
+ * Because WordPress.com strips inline <script> tags in HTML blocks, hosting the interactive
+ * form over HTTPS on GitHub Pages guarantees 100% reliable button clicks, Postal Code
+ * autocomplete, zero page reload, CRM projection, and automatic Resend emails.
+ */
+export const generateWordPressIframeEmbedHtml = (): string => `<!-- CARRYINT FREE SHIPPING QUOTE FORM (WordPress.com & Elementor Safe — Zero Script Stripping) -->
+<iframe
+  src="${HOSTED_QUOTE_FORM_URL}"
+  title="Carryint Free Shipping Quote Form"
+  style="width:100%;max-width:560px;height:560px;border:0;border-radius:14px;display:block;margin:0 auto;background:transparent;"
+  loading="lazy"
+  referrerpolicy="strict-origin-when-cross-origin"
+></iframe>`;
+
 export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig): string => {
   const endpoint = escapeHtml(
     config.supabaseEdgeFunctionUrl || DEFAULT_ENQUIRY_AUTOMATION_CONFIG.supabaseEdgeFunctionUrl
