@@ -512,11 +512,12 @@ export const HOSTED_QUOTE_FORM_URL = 'https://carryint.github.io/carryintcrm/quo
  * form over HTTPS on GitHub Pages guarantees 100% reliable button clicks, Postal Code
  * autocomplete, zero page reload, CRM projection, and automatic Resend emails.
  */
-export const generateWordPressIframeEmbedHtml = (): string => `<!-- CARRYINT FREE SHIPPING QUOTE FORM (WordPress.com & Elementor Safe — Zero Script Stripping) -->
+export const generateWordPressIframeEmbedHtml = (): string => `<!-- CARRYINT FREE SHIPPING QUOTE FORM (WordPress.com & Elementor Safe — Zero Scrollbar) -->
 <iframe
   src="${HOSTED_QUOTE_FORM_URL}"
   title="Carryint Free Shipping Quote Form"
-  style="width:100%;max-width:560px;height:560px;border:0;border-radius:14px;display:block;margin:0 auto;background:transparent;"
+  scrolling="no"
+  style="width:100%;max-width:560px;height:540px;border:0;border-radius:12px;display:block;margin:0 auto;overflow:hidden;background:transparent;"
   loading="lazy"
   referrerpolicy="strict-origin-when-cross-origin"
 ></iframe>`;
