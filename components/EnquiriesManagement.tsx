@@ -41,15 +41,19 @@ import {
   User,
 } from '../types';
 import {
+  AddressSuggestion,
+  BackendHealthStatus,
   DEFAULT_COMPANY_INBOX,
   DEFAULT_TERMS_URL,
   ENQUIRY_SERVICE_OPTIONS,
   buildDefaultSignature,
   buildQuoteEmailHtml,
   buildThreadSubject,
+  checkEnquiryBackendHealth,
   generateEnquiryNumber,
   generateWordPressEnquiryFormHtml,
   renderSignatureHtml,
+  searchAddressSuggestionsFree,
   sendThreadedOutlookReply,
   sortEnquiriesNewestFirst,
 } from '../enquiryService';
@@ -151,6 +155,46 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
   const [wpViewMode, setWpViewMode] = useState<'code' | 'preview'>('code');
   const [copiedHtml, setCopiedHtml] = useState(false);
   const [showSetupSteps, setShowSetupSteps] = useState(false);
+  const [healthStatus, setHealthStatus] = useState<BackendHealthStatus | null>(null);
+  const [isCheckingHealth, setIsCheckingHealth] = useState(false);
+
+  // Interactive visual preview state (for testing live postal code recommendations inside CRM)
+  const [previewPickup, setPreviewPickup] = useState('');
+  const [previewDelivery, setPreviewDelivery] = useState('');
+  const [previewPickupResults, setPreviewPickupResults] = useState<AddressSuggestion[]>([]);
+  const [previewDeliveryResults, setPreviewDeliveryResults] = useState<AddressSuggestion[]>([]);
+  const previewTimerRef = React.useRef<number | null>(null);
+
+  const runHealthCheck = React.useCallback(async () => {
+    setIsCheckingHealth(true);
+    const status = await checkEnquiryBackendHealth(configDraft);
+    setHealthStatus(status);
+    setIsCheckingHealth(false);
+  }, [configDraft]);
+
+  React.useEffect(() => {
+    if (subTab === 'automation' && !healthStatus && !isCheckingHealth) {
+      runHealthCheck();
+    }
+  }, [subTab, healthStatus, isCheckingHealth, runHealthCheck]);
+
+  const handlePreviewAddressInput = (field: 'pickup' | 'delivery', value: string) => {
+    if (field === 'pickup') setPreviewPickup(value);
+    else setPreviewDelivery(value);
+
+    if (previewTimerRef.current) window.clearTimeout(previewTimerRef.current);
+    if (value.trim().length < 3 || configDraft.addressAutocompleteMode === 'OFF') {
+      if (field === 'pickup') setPreviewPickupResults([]);
+      else setPreviewDeliveryResults([]);
+      return;
+    }
+
+    previewTimerRef.current = window.setTimeout(async () => {
+      const results = await searchAddressSuggestionsFree(value);
+      if (field === 'pickup') setPreviewPickupResults(results);
+      else setPreviewDeliveryResults(results);
+    }, 320);
+  };
 
   // Signatures tab state
   const canManageAllSignatures =
@@ -1052,6 +1096,90 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
           ===================================================================== */}
       {subTab === 'automation' && (
         <div className="space-y-6">
+          {/* Live Backend & Webhook Setup Health Check */}
+          <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ShieldCheck size={18} className="text-orange-600" />
+                <div>
+                  <h3 className="text-sm font-black text-gray-900">
+                    Live WordPress &amp; Outlook Backend Health Check
+                  </h3>
+                  <p className="text-[11px] text-gray-500">
+                    Verifies whether your Supabase database table and Outlook Edge Functions are live (fixes &quot;Failed to fetch&quot;).
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={runHealthCheck}
+                disabled={isCheckingHealth}
+                className="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw size={13} className={isCheckingHealth ? 'animate-spin' : ''} />
+                {isCheckingHealth ? 'Checking...' : 'Re-check Status'}
+              </button>
+            </div>
+
+            {healthStatus && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div
+                  className={`p-3 rounded-xl border text-xs ${
+                    healthStatus.enquiriesTableOk
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-red-50 border-red-200 text-red-900'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 font-black">
+                    {healthStatus.enquiriesTableOk ? (
+                      <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
+                    ) : (
+                      <AlertCircle size={14} className="text-red-600 shrink-0" />
+                    )}
+                    1. Supabase Enquiries Table
+                  </div>
+                  <p className="text-[11px] mt-1 opacity-90">{healthStatus.enquiriesTableMsg}</p>
+                </div>
+
+                <div
+                  className={`p-3 rounded-xl border text-xs ${
+                    healthStatus.intakeFunctionOk
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-amber-50 border-amber-200 text-amber-950'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 font-black">
+                    {healthStatus.intakeFunctionOk ? (
+                      <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
+                    ) : (
+                      <AlertCircle size={14} className="text-amber-600 shrink-0" />
+                    )}
+                    2. WordPress Intake + Auto-Email
+                  </div>
+                  <p className="text-[11px] mt-1 opacity-90">{healthStatus.intakeFunctionMsg}</p>
+                </div>
+
+                <div
+                  className={`p-3 rounded-xl border text-xs ${
+                    healthStatus.replyFunctionOk
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-amber-50 border-amber-200 text-amber-950'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 font-black">
+                    {healthStatus.replyFunctionOk ? (
+                      <CheckCircle2 size={14} className="text-emerald-600 shrink-0" />
+                    ) : (
+                      <AlertCircle size={14} className="text-amber-600 shrink-0" />
+                    )}
+                    3. Outlook Threaded Quote Reply
+                  </div>
+                  <p className="text-[11px] mt-1 opacity-90">{healthStatus.replyFunctionMsg}</p>
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Connected Workflow Architecture Banner */}
           <div className="bg-slate-900 text-white p-5 sm:p-6 rounded-2xl shadow-lg border border-orange-500/30">
             <div className="flex items-center gap-2 text-orange-400 text-xs font-black uppercase tracking-widest mb-2">
@@ -1133,8 +1261,9 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
               {/* Security & Privacy Standards Badges */}
               <div className="flex flex-wrap gap-1.5">
                 {[
+                  'Google Maps + Postal Code Finder',
                   'HTTPS-Only CORS',
-                  'Zero Exposed Keys',
+                  'Resilient CRM Fallback',
                   'Anti-Bot Honeypot',
                   'Rate-Limited',
                   'XSS-Safe Validation',
@@ -1179,36 +1308,92 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
                   />
                 </div>
               ) : (
-                /* Visual Preview of the WordPress Form */
+                /* Interactive Visual Preview of the WordPress Form (Test Postal Code Autocomplete Live!) */
                 <div className="bg-slate-100 p-4 rounded-xl border border-gray-200">
                   <div className="max-w-lg mx-auto bg-white rounded-2xl border border-gray-200 border-t-4 border-t-orange-600 p-5 shadow-md space-y-3.5">
                     <div>
                       <span className="inline-block bg-orange-50 text-orange-700 border border-orange-200 text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full">
-                        Instant Logistics Quote
+                        Interactive Preview — Try Typing a City or Street!
                       </span>
                       <h4 className="text-lg font-black text-slate-900 mt-1">
                         Request Your Free Shipping Quote
                       </h4>
                     </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-800">
-                        Pickup Address <span className="text-red-600">*</span>
-                      </label>
+                    <div className="space-y-1 relative">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-bold text-slate-800">
+                          Pickup Address <span className="text-red-600">*</span>
+                        </label>
+                        <span className="text-[10px] font-bold text-orange-600 bg-orange-50 px-2 py-0.5 rounded-full border border-orange-200">
+                          Auto Postal Code Finder
+                        </span>
+                      </div>
                       <input
-                        disabled
-                        placeholder="City, Postal Code, Country (e.g. Dubai, 00000, UAE)"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs"
+                        value={previewPickup}
+                        onChange={(e) => handlePreviewAddressInput('pickup', e.target.value)}
+                        placeholder="Type city or street (e.g. Oxford Street London, Kochi India)..."
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-orange-500 text-xs text-slate-900 outline-none"
                       />
+                      {previewPickupResults.length > 0 && (
+                        <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-orange-300 rounded-xl shadow-xl max-h-48 overflow-y-auto p-1">
+                          {previewPickupResults.map((item, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => {
+                                setPreviewPickup(item.singleLine);
+                                setPreviewPickupResults([]);
+                              }}
+                              className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-orange-50 flex items-center justify-between gap-2 text-xs"
+                            >
+                              <span className="font-semibold text-slate-900">{item.singleLine}</span>
+                              {item.postalCode && (
+                                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 shrink-0">
+                                  Postal: {item.postalCode}
+                                </span>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    <div className="space-y-1">
-                      <label className="text-xs font-bold text-slate-800">
-                        Delivery Address <span className="text-red-600">*</span>
-                      </label>
+                    <div className="space-y-1 relative">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-bold text-slate-800">
+                          Delivery Address <span className="text-red-600">*</span>
+                        </label>
+                        <span className="text-[10px] font-bold text-orange-600 bg-orange-50 px-2 py-0.5 rounded-full border border-orange-200">
+                          Auto Postal Code Finder
+                        </span>
+                      </div>
                       <input
-                        disabled
-                        placeholder="City, Postal Code, Country (e.g. London, SW1A 1AA, UK)"
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs"
+                        value={previewDelivery}
+                        onChange={(e) => handlePreviewAddressInput('delivery', e.target.value)}
+                        placeholder="Type destination city or street to find postal code..."
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-orange-500 text-xs text-slate-900 outline-none"
                       />
+                      {previewDeliveryResults.length > 0 && (
+                        <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-orange-300 rounded-xl shadow-xl max-h-48 overflow-y-auto p-1">
+                          {previewDeliveryResults.map((item, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => {
+                                setPreviewDelivery(item.singleLine);
+                                setPreviewDeliveryResults([]);
+                              }}
+                              className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-orange-50 flex items-center justify-between gap-2 text-xs"
+                            >
+                              <span className="font-semibold text-slate-900">{item.singleLine}</span>
+                              {item.postalCode && (
+                                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 shrink-0">
+                                  Postal: {item.postalCode}
+                                </span>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
@@ -1388,6 +1573,58 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
                     }
                     className="w-full px-3 py-2 rounded-lg border border-gray-200 bg-gray-50 font-mono text-[11px] text-slate-800 outline-none focus:ring-2 focus:ring-orange-500"
                   />
+                </div>
+
+                {/* Google Maps Places & Postal Code Autocomplete Config */}
+                <div className="pt-2 border-t border-gray-100 space-y-3">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-black uppercase text-orange-700 flex items-center gap-1">
+                      <MapPin size={12} />
+                      Address &amp; Postal Code Autocomplete
+                    </label>
+                    <select
+                      value={configDraft.addressAutocompleteMode || 'GOOGLE_WITH_FALLBACK'}
+                      onChange={(e) =>
+                        setConfigDraft({
+                          ...configDraft,
+                          addressAutocompleteMode: e.target.value as any,
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-lg border border-amber-200 bg-amber-50 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-orange-500"
+                    >
+                      <option value="GOOGLE_WITH_FALLBACK">
+                        Google Maps Places API (with Automatic Free Fallback)
+                      </option>
+                      <option value="FREE_ONLY">
+                        Free Instant Postal Code Finder (No API Key Required)
+                      </option>
+                      <option value="OFF">Disabled (Manual Typing Only)</option>
+                    </select>
+                  </div>
+
+                  {(configDraft.addressAutocompleteMode || 'GOOGLE_WITH_FALLBACK') ===
+                    'GOOGLE_WITH_FALLBACK' && (
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-black uppercase text-gray-500">
+                        Google Maps Places API Key (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={configDraft.googleMapsApiKey || ''}
+                        onChange={(e) =>
+                          setConfigDraft({
+                            ...configDraft,
+                            googleMapsApiKey: e.target.value,
+                          })
+                        }
+                        placeholder="AIzaSy... (Leave blank to use built-in free postal code lookup)"
+                        className="w-full px-3 py-2 rounded-lg border border-gray-200 bg-gray-50 font-mono text-[11px] text-slate-900 outline-none focus:ring-2 focus:ring-orange-500"
+                      />
+                      <p className="text-[10px] text-gray-500 leading-snug">
+                        Enable <strong>Maps JavaScript API</strong>, <strong>Places API</strong> &amp; <strong>Geocoding API</strong> in Google Cloud, and restrict the key to <code>https://carryint.com/*</code>. When left blank, the form automatically uses free live postal-code suggestions.
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <button

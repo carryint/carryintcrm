@@ -481,6 +481,8 @@ export interface EnquiryAutomationConfig {
   allowedOrigins: string;
   confirmationSubjectTemplate: string;
   confirmationMessageIntro: string;
+  addressAutocompleteMode?: 'GOOGLE_WITH_FALLBACK' | 'FREE_ONLY' | 'OFF';
+  googleMapsApiKey?: string;
   updatedAt?: string;
 }
 

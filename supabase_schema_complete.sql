@@ -242,6 +242,8 @@ CREATE TABLE IF NOT EXISTS public.enquiry_automation_settings (
   "allowedOrigins" TEXT NOT NULL DEFAULT 'https://carryint.com, https://www.carryint.com',
   "confirmationSubjectTemplate" TEXT NOT NULL DEFAULT 'Quote Enquiry Received [{{enquiryNumber}}] - {{serviceType}}',
   "confirmationMessageIntro" TEXT NOT NULL DEFAULT 'Thank you for contacting Carryint! We have received your shipping quote enquiry and our logistics team is reviewing your route details.',
+  "addressAutocompleteMode" TEXT NOT NULL DEFAULT 'GOOGLE_WITH_FALLBACK',
+  "googleMapsApiKey" TEXT DEFAULT '',
   "updatedAt" TEXT
 );
 
