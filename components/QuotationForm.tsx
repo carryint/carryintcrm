@@ -245,8 +245,12 @@ export const QuotationForm: React.FC<QuotationFormProps> = ({
             description: prefillEnquiry
               ? `Quote for ${prefillEnquiry.serviceType} (${prefillEnquiry.enquiryNumber})`
               : '',
-            weight: 0,
-            quantity: 1,
+            weight: prefillEnquiry?.approximateWeight
+              ? Math.max(0, parseFloat(String(prefillEnquiry.approximateWeight).replace(/[^0-9.]/g, '')) || 0)
+              : 0,
+            quantity: prefillEnquiry?.numberOfBoxes
+              ? Math.max(1, parseInt(String(prefillEnquiry.numberOfBoxes).replace(/[^0-9]/g, ''), 10) || 1)
+              : 1,
             cbm: 0,
             price: 0,
             vatPercent: 0

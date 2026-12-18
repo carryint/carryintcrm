@@ -262,6 +262,18 @@ export const buildQuoteEmailHtml = (params: {
           ? `<div style="margin-top:3px;"><strong>Contact:</strong> ${escapeHtml(enquiry.phone)}</div>`
           : ''
       }
+      ${
+        enquiry.approximateWeight || enquiry.numberOfBoxes
+          ? `<div style="margin-top:3px;"><strong>Cargo Estimate:</strong> ${escapeHtml(
+              [
+                enquiry.approximateWeight ? `Approx. Weight: ${enquiry.approximateWeight}` : '',
+                enquiry.numberOfBoxes ? `No. of Boxes: ${enquiry.numberOfBoxes}` : '',
+              ]
+                .filter(Boolean)
+                .join(' • ')
+            )}</div>`
+          : ''
+      }
     </td>
   </tr>
 </table>`;
@@ -517,7 +529,7 @@ export const generateWordPressIframeEmbedHtml = (): string => `<!-- CARRYINT FRE
   src="${HOSTED_QUOTE_FORM_URL}"
   title="Carryint Free Shipping Quote Form"
   scrolling="no"
-  style="width:100%;max-width:560px;height:540px;border:0;border-radius:12px;display:block;margin:0 auto;overflow:hidden;background:transparent;"
+  style="width:100%;max-width:640px;height:550px;border:0;border-radius:12px;display:block;margin:0 auto;overflow:hidden;background:transparent;"
   loading="lazy"
   referrerpolicy="strict-origin-when-cross-origin"
 ></iframe>`;
@@ -539,13 +551,13 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
 
   /* Compact, WordPress-safe CSS (zero blank lines so wpautop never injects <p>/<br>) */
   const cssBlock = [
-    '.cint-qf-wrap{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;max-width:540px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-top:4px solid #ea580c;border-radius:14px;padding:18px 20px;box-shadow:0 10px 28px rgba(15,23,42,.08);color:#0f172a;}',
+    '.cint-qf-wrap{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;max-width:620px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-top:4px solid #ea580c;border-radius:14px;padding:18px 20px;box-shadow:0 10px 28px rgba(15,23,42,.08);color:#0f172a;}',
     '.cint-qf-wrap *,.cint-qf-wrap *::before,.cint-qf-wrap *::after{box-sizing:border-box;}',
     '.cint-qf-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #f1f5f9;}',
     '.cint-qf-badge{display:inline-block;background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:999px;}',
     '.cint-qf-title{margin:0;font-size:17px;line-height:1.25;font-weight:800;color:#0f172a;}',
     '.cint-qf-grid{display:grid;grid-template-columns:1fr;gap:10px;}',
-    '@media(min-width:500px){.cint-qf-row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}}',
+    '.cint-qf-row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}',
     '.cint-qf-field{display:flex;flex-direction:column;gap:4px;position:relative;}',
     '.cint-qf-label-row{display:flex;align-items:center;justify-content:space-between;gap:6px;}',
     '.cint-qf-label{font-size:12px;font-weight:700;color:#1e293b;display:flex;align-items:center;gap:3px;}',
@@ -785,7 +797,7 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
     '  var refNo="ENQ-"+new Date().getFullYear()+"-"+String(Date.now()).slice(-4);',
     '  var id=makeFallbackId();',
     '  var subject=SUBJECT_TPL.split("{{enquiryNumber}}").join(refNo).split("{{serviceType}}").join(payload.serviceType);',
-    '  var row={id:id,enquiryNumber:refNo,pickupAddress:payload.pickupAddress,deliveryAddress:payload.deliveryAddress,email:payload.email.toLowerCase(),phone:payload.phone||"",serviceType:payload.serviceType,termsAccepted:true,termsAcceptedAt:payload.termsAcceptedAt||nowIso,termsUrl:TERMS_URL,source:"WORDPRESS_WEB_FORM",status:"NEW",threadSubject:subject,threadRootMessageId:"<"+id+"@carryint.com>",threadLastMessageId:"<"+id+"@carryint.com>",threadReferences:["<"+id+"@carryint.com>"],emailLogs:[{id:"log-"+id,direction:"OUTBOUND_AUTO",fromEmail:COMPANY_INBOX,fromName:"Carryint Quotes Desk",toEmail:payload.email.toLowerCase(),ccEmails:[COMPANY_INBOX],subject:subject,bodyPreview:"Submitted via WordPress form.",sentAt:nowIso,deliveryStatus:"QUEUED"}],createdAt:nowIso,updatedAt:nowIso};',
+    '  var row={id:id,enquiryNumber:refNo,pickupAddress:payload.pickupAddress,deliveryAddress:payload.deliveryAddress,email:payload.email.toLowerCase(),phone:payload.phone||"",serviceType:payload.serviceType,approximateWeight:payload.approximateWeight||"",numberOfBoxes:payload.numberOfBoxes||"",termsAccepted:true,termsAcceptedAt:payload.termsAcceptedAt||nowIso,termsUrl:TERMS_URL,source:"WORDPRESS_WEB_FORM",status:"NEW",threadSubject:subject,threadRootMessageId:"<"+id+"@carryint.com>",threadLastMessageId:"<"+id+"@carryint.com>",threadReferences:["<"+id+"@carryint.com>"],emailLogs:[{id:"log-"+id,direction:"OUTBOUND_AUTO",fromEmail:COMPANY_INBOX,fromName:"Carryint Quotes Desk",toEmail:payload.email.toLowerCase(),ccEmails:[COMPANY_INBOX],subject:subject,bodyPreview:"Submitted via WordPress form.",sentAt:nowIso,deliveryStatus:"QUEUED"}],createdAt:nowIso,updatedAt:nowIso};',
     '  return fetch(SUPABASE_REST_FALLBACK,{method:"POST",mode:"cors",credentials:"omit",headers:{"Content-Type":"application/json","Accept":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+SUPABASE_PUBLISHABLE_KEY,"Prefer":"return=minimal"},body:JSON.stringify(row)}).then(function(r){',
     '    if(!r.ok){return r.text().then(function(txt){throw new Error("CRM_FALLBACK_HTTP_"+r.status+": "+txt);});}',
     '    return{ok:true,enquiryNumber:refNo,emailSent:false,viaFallback:true};',
@@ -800,6 +812,8 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
     '  var emailEl=document.getElementById("cint-email");',
     '  var phoneEl=document.getElementById("cint-phone");',
     '  var serviceEl=document.getElementById("cint-service");',
+    '  var weightEl=document.getElementById("cint-weight");',
+    '  var boxesEl=document.getElementById("cint-boxes");',
     '  var termsEl=document.getElementById("cint-terms");',
     '  var hpEl=document.getElementById("cint-website-url");',
     '  var pickupAddress=(pickupEl.value||"").trim();',
@@ -807,6 +821,8 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
     '  var email=(emailEl.value||"").trim();',
     '  var phone=(phoneEl.value||"").trim();',
     '  var serviceType=(serviceEl.value||"").trim();',
+    '  var approximateWeight=weightEl?(weightEl.value||"").trim():"";',
+    '  var numberOfBoxes=boxesEl?(boxesEl.value||"").trim():"";',
     '  var termsAccepted=Boolean(termsEl.checked);',
     '  var honeypot=(hpEl.value||"").trim();',
     '  if(pickupAddress.length<3){showStatus("error","Pickup Address Required","Please enter your Pickup Address (City, Postal Code, Country).");pickupEl.focus();return false;}',
@@ -817,7 +833,7 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
     '  if(honeypot.length>0){showStatus("success","Enquiry Submitted Successfully!","Thank you! Our team will contact you within 24 hours (next working hours).");form.reset();return false;}',
     '  isSubmitting=true;btn.disabled=true;btn.textContent="Submitting your request...";',
     '  statusBox.className="cint-qf-status";statusBox.textContent="";',
-    '  var payload={pickupAddress:pickupAddress,deliveryAddress:deliveryAddress,email:email,phone:phone,serviceType:serviceType,termsAccepted:true,termsAcceptedAt:new Date().toISOString(),termsUrl:TERMS_URL,website_url:honeypot,elapsedMs:Date.now()-formLoadedAt,pageUrl:window.location.origin+window.location.pathname};',
+    '  var payload={pickupAddress:pickupAddress,deliveryAddress:deliveryAddress,email:email,phone:phone,serviceType:serviceType,approximateWeight:approximateWeight,numberOfBoxes:numberOfBoxes,termsAccepted:true,termsAcceptedAt:new Date().toISOString(),termsUrl:TERMS_URL,website_url:honeypot,elapsedMs:Date.now()-formLoadedAt,pageUrl:window.location.origin+window.location.pathname};',
     '  fetch(ENDPOINT,{method:"POST",mode:"cors",credentials:"omit",referrerPolicy:"strict-origin-when-cross-origin",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(payload)}).then(function(response){',
     '    if(response.status===404){throw new Error("EDGE_NOT_DEPLOYED");}',
     '    return response.json().catch(function(){return{};}).then(function(data){',
@@ -906,6 +922,16 @@ ${cssBlock}
         <option value="Home Moving">Home Moving</option>
         <option value="Baggage Shipping">Baggage Shipping</option>
       </select>
+    </div>
+    <div class="cint-qf-row-2">
+      <div class="cint-qf-field">
+        <label class="cint-qf-label" for="cint-weight">Approximate Weight <span class="cint-qf-opt">(Optional)</span></label>
+        <input id="cint-weight" name="approximateWeight" type="text" class="cint-qf-input" placeholder="e.g. 25 kg" maxlength="60" />
+      </div>
+      <div class="cint-qf-field">
+        <label class="cint-qf-label" for="cint-boxes">No. Of Boxes <span class="cint-qf-opt">(Optional)</span></label>
+        <input id="cint-boxes" name="numberOfBoxes" type="text" inputmode="numeric" class="cint-qf-input" placeholder="e.g. 3" maxlength="30" />
+      </div>
     </div>
     <label class="cint-qf-terms" for="cint-terms">
       <input id="cint-terms" name="termsAccepted" type="checkbox" required />

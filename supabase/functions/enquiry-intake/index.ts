@@ -231,6 +231,8 @@ function buildConfirmationEmailHtml(params: {
   email: string;
   phone: string;
   serviceType: string;
+  approximateWeight: string;
+  numberOfBoxes: string;
   submittedAt: string;
   termsUrl: string;
   introText: string;
@@ -354,6 +356,21 @@ function buildConfirmationEmailHtml(params: {
               params.phone ? escapeHtml(params.phone) : 'Not provided'
             }</td>
           </tr>
+          ${
+            params.approximateWeight || params.numberOfBoxes
+              ? `<tr style="background-color:#f8fafc;">
+            <td style="border-bottom:1px solid #e2e8f0;font-weight:700;color:#475569;">Cargo Estimate</td>
+            <td style="border-bottom:1px solid #e2e8f0;color:#0f172a;">${escapeHtml(
+              [
+                params.approximateWeight ? `Approx. Weight: ${params.approximateWeight}` : '',
+                params.numberOfBoxes ? `No. of Boxes: ${params.numberOfBoxes}` : '',
+              ]
+                .filter(Boolean)
+                .join('  •  ')
+            )}</td>
+          </tr>`
+              : ''
+          }
           <tr style="background-color:#f8fafc;">
             <td style="font-weight:700;color:#475569;">Submitted On</td>
             <td style="color:#475569;font-size:12px;">${escapeHtml(submittedReadable)}</td>
@@ -456,6 +473,12 @@ Deno.serve(async (req: Request) => {
     const email = stripHeaderInjection(body.email || '').toLowerCase();
     const phone = stripHeaderInjection(body.phone || '').slice(0, 40);
     const serviceType = stripHeaderInjection(body.serviceType || '');
+    const approximateWeight = stripHeaderInjection(
+      body.approximateWeight || body.approximate_weight || ''
+    ).slice(0, 60);
+    const numberOfBoxes = stripHeaderInjection(
+      body.numberOfBoxes || body.number_of_boxes || ''
+    ).slice(0, 30);
     const termsAccepted = body.termsAccepted === true;
     const nowIso = new Date().toISOString();
 
@@ -550,6 +573,8 @@ Deno.serve(async (req: Request) => {
       email,
       phone,
       serviceType,
+      approximateWeight,
+      numberOfBoxes,
       termsAccepted: true,
       termsAcceptedAt: body.termsAcceptedAt || nowIso,
       termsUrl,
@@ -580,6 +605,8 @@ Deno.serve(async (req: Request) => {
       email,
       phone,
       serviceType,
+      approximateWeight,
+      numberOfBoxes,
       submittedAt: nowIso,
       termsUrl,
       introText,

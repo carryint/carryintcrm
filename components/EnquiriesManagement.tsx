@@ -125,6 +125,8 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
     email: '',
     phone: '',
     serviceType: 'Air Cargo' as EnquiryServiceType,
+    approximateWeight: '',
+    numberOfBoxes: '',
     termsAccepted: true,
     useLiveWebhook: false,
   });
@@ -171,6 +173,8 @@ CREATE TABLE IF NOT EXISTS public.enquiries (
   email TEXT NOT NULL,
   phone TEXT DEFAULT '',
   "serviceType" TEXT NOT NULL,
+  "approximateWeight" TEXT DEFAULT '',
+  "numberOfBoxes" TEXT DEFAULT '',
   "termsAccepted" BOOLEAN NOT NULL DEFAULT true,
   "termsAcceptedAt" TEXT NOT NULL,
   "termsUrl" TEXT DEFAULT 'https://carryint.com/terms-of-use/',
@@ -407,8 +411,14 @@ END $$;`;
       );
     setSelectedQuotationId(matchingQuote?.id || '');
 
+    const cargoDetailParts = [
+      enquiry.approximateWeight ? `Approx. Weight: ${enquiry.approximateWeight}` : '',
+      enquiry.numberOfBoxes ? `No. of Boxes: ${enquiry.numberOfBoxes}` : '',
+    ].filter(Boolean);
+    const cargoLine = cargoDetailParts.length > 0 ? ` (${cargoDetailParts.join(', ')})` : '';
+
     setReplyMessage(
-      `Dear Customer,\n\nThank you for your ${enquiry.serviceType} enquiry (${enquiry.enquiryNumber}) from ${enquiry.pickupAddress} to ${enquiry.deliveryAddress}.\n\nPlease find our shipping quotation details below. Kindly let us know your preferred pickup date and approximate weight/dimensions if you would like to confirm the booking.\n\nWe look forward to assisting you!`
+      `Dear Customer,\n\nThank you for your ${enquiry.serviceType} enquiry (${enquiry.enquiryNumber}) from ${enquiry.pickupAddress} to ${enquiry.deliveryAddress}${cargoLine}.\n\nPlease find our shipping quotation details below. Kindly let us know your preferred pickup date and any additional cargo details if you would like to confirm the booking.\n\nWe look forward to assisting you!`
     );
     setReplyResult(null);
   };
@@ -684,6 +694,8 @@ END $$;`;
             email: testForm.email.trim(),
             phone: testForm.phone.trim(),
             serviceType: testForm.serviceType,
+            approximateWeight: testForm.approximateWeight.trim(),
+            numberOfBoxes: testForm.numberOfBoxes.trim(),
             termsAccepted: true,
             termsAcceptedAt: new Date().toISOString(),
             termsUrl: automationConfig.termsUrl,
@@ -710,6 +722,8 @@ END $$;`;
           email: '',
           phone: '',
           serviceType: 'Air Cargo',
+          approximateWeight: '',
+          numberOfBoxes: '',
           termsAccepted: true,
           useLiveWebhook: false,
         });
@@ -743,6 +757,8 @@ END $$;`;
       email: testForm.email.trim().toLowerCase(),
       phone: testForm.phone.trim(),
       serviceType: testForm.serviceType,
+      approximateWeight: testForm.approximateWeight.trim(),
+      numberOfBoxes: testForm.numberOfBoxes.trim(),
       termsAccepted: true,
       termsAcceptedAt: nowIso,
       termsUrl: automationConfig.termsUrl || DEFAULT_TERMS_URL,
@@ -781,6 +797,8 @@ END $$;`;
       email: '',
       phone: '',
       serviceType: 'Air Cargo',
+      approximateWeight: '',
+      numberOfBoxes: '',
       termsAccepted: true,
       useLiveWebhook: false,
     });
@@ -1058,6 +1076,16 @@ END $$;`;
                             <Package size={11} />
                             {enquiry.serviceType}
                           </span>
+                          {enquiry.approximateWeight && (
+                            <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                              Wt: {enquiry.approximateWeight}
+                            </span>
+                          )}
+                          {enquiry.numberOfBoxes && (
+                            <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200">
+                              Boxes: {enquiry.numberOfBoxes}
+                            </span>
+                          )}
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 inline-flex items-center gap-1">
                             <Link2 size={10} />
                             {threadCount} {threadCount === 1 ? 'email' : 'emails'} in thread
@@ -1477,7 +1505,7 @@ END $$;`;
               ) : (
                 /* Compact Interactive Visual Preview of the WordPress Form */
                 <div className="bg-slate-100 p-4 rounded-xl border border-gray-200">
-                  <div className="max-w-md mx-auto bg-white rounded-xl border border-gray-200 border-t-4 border-t-orange-600 p-4 shadow-md space-y-2.5">
+                  <div className="max-w-[620px] mx-auto bg-white rounded-xl border border-gray-200 border-t-4 border-t-orange-600 p-4 shadow-md space-y-2.5">
                     <div className="flex items-center justify-between border-b border-gray-100 pb-2">
                       <h4 className="text-base font-black text-slate-900">
                         Get Your Free Shipping Quote
@@ -1597,6 +1625,28 @@ END $$;`;
                         <option>Home Moving</option>
                         <option>Baggage Shipping</option>
                       </select>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-slate-800">
+                          Approximate Weight <span className="text-gray-400 font-normal">(Optional)</span>
+                        </label>
+                        <input
+                          disabled
+                          placeholder="e.g. 25 kg"
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-slate-800">
+                          No. Of Boxes <span className="text-gray-400 font-normal">(Optional)</span>
+                        </label>
+                        <input
+                          disabled
+                          placeholder="e.g. 3"
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs"
+                        />
+                      </div>
                     </div>
                     <div className="flex items-start gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-700">
                       <input type="checkbox" checked readOnly className="mt-0.5 accent-orange-600" />
@@ -2452,6 +2502,34 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                     </option>
                   ))}
                 </select>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[11px] font-black uppercase text-gray-500">
+                    Approximate Weight (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={testForm.approximateWeight}
+                    onChange={(e) =>
+                      setTestForm({ ...testForm, approximateWeight: e.target.value })
+                    }
+                    placeholder="e.g. 25 kg"
+                    className="w-full px-3.5 py-2 rounded-lg border border-gray-200 bg-gray-50 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-orange-500"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-black uppercase text-gray-500">
+                    No. Of Boxes (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={testForm.numberOfBoxes}
+                    onChange={(e) => setTestForm({ ...testForm, numberOfBoxes: e.target.value })}
+                    placeholder="e.g. 3"
+                    className="w-full px-3.5 py-2 rounded-lg border border-gray-200 bg-gray-50 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-orange-500"
+                  />
+                </div>
               </div>
 
               <label className="flex items-start gap-2 p-2.5 rounded-lg bg-gray-50 border border-gray-200 text-xs text-slate-700 cursor-pointer">

@@ -432,6 +432,8 @@ export interface Enquiry {
   email: string; // Customer email (required)
   phone?: string; // Contact phone (optional)
   serviceType: EnquiryServiceType;
+  approximateWeight?: string; // Approximate cargo weight (optional)
+  numberOfBoxes?: string; // Number of boxes / packages (optional)
   termsAccepted: boolean;
   termsAcceptedAt: string;
   termsUrl?: string;

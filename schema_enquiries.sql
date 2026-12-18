@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS public.enquiries (
   email TEXT NOT NULL,
   phone TEXT DEFAULT '',
   "serviceType" TEXT NOT NULL,
+  "approximateWeight" TEXT DEFAULT '',
+  "numberOfBoxes" TEXT DEFAULT '',
   "termsAccepted" BOOLEAN NOT NULL DEFAULT true,
   "termsAcceptedAt" TEXT NOT NULL,
   "termsUrl" TEXT DEFAULT 'https://carryint.com/terms-of-use/',
