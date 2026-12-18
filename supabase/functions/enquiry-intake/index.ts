@@ -8,7 +8,6 @@
 // ==============================================================================
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
-import nodemailer from 'npm:nodemailer@6.9.16';
 
 const ALLOWED_SERVICES = new Set([
   'Air Cargo',
@@ -95,7 +94,7 @@ async function getMicrosoftGraphToken(): Promise<string> {
   return data.access_token;
 }
 
-async function sendViaSmtp(params: {
+async function sendViaResend(params: {
   companyInbox: string;
   customerEmail: string;
   subject: string;
@@ -103,50 +102,57 @@ async function sendViaSmtp(params: {
   includeCompanyCc: boolean;
   messageId: string;
 }): Promise<{ internetMessageId: string; conversationId: string }> {
-  const host = Deno.env.get('SMTP_HOST') || 'smtp.office365.com';
-  const port = Number(Deno.env.get('SMTP_PORT') || '587');
-  const user = (Deno.env.get('SMTP_USER') || '').trim();
-  const pass = Deno.env.get('SMTP_PASS') || '';
-
-  if (!user || !pass) {
-    throw new Error('SMTP credentials (SMTP_USER, SMTP_PASS) are not configured.');
+  const apiKey = (Deno.env.get('RESEND_API_KEY') || '').trim();
+  if (!apiKey) {
+    throw new Error('RESEND_API_KEY is not configured yet in Supabase Edge Function Secrets.');
   }
 
-  const transporter = nodemailer.createTransport({
-    host,
-    port,
-    secure: port === 465,
-    requireTLS: port === 587,
-    auth: { user, pass },
-    tls: { minVersion: 'TLSv1.2' },
-  });
-
-  const fromAddress = user;
+  const fromEmail = (Deno.env.get('RESEND_FROM_EMAIL') || params.companyInbox || DEFAULT_COMPANY_INBOX).trim();
   const ccList = params.includeCompanyCc
-    ? Array.from(new Set([params.companyInbox, fromAddress].filter(Boolean)))
+    ? Array.from(new Set([params.companyInbox].filter((e) => e && e.toLowerCase() !== params.customerEmail.toLowerCase())))
     : [];
 
-  const info = await transporter.sendMail({
-    from: `"Carryint Logistics" <${fromAddress}>`,
-    to: params.customerEmail,
-    ...(ccList.length > 0 ? { cc: ccList } : {}),
-    replyTo: `"Carryint Logistics" <${params.companyInbox}>`,
+  const payload: Record<string, unknown> = {
+    from: `Carryint Logistics <${fromEmail}>`,
+    to: [params.customerEmail],
+    reply_to: params.companyInbox,
     subject: stripHeaderInjection(params.subject),
     html: params.htmlBody,
-    messageId: params.messageId,
+    headers: {
+      'Message-ID': params.messageId,
+      'X-Entity-Ref-ID': params.messageId,
+    },
+  };
+
+  if (ccList.length > 0) {
+    payload.cc = ccList;
+  }
+
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
   });
 
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.message || data?.error || `Resend API error (HTTP ${res.status})`);
+  }
+
   return {
-    internetMessageId: info?.messageId || params.messageId,
-    conversationId: '',
+    internetMessageId: params.messageId,
+    conversationId: data?.id || '',
   };
 }
 
 /**
- * Dispatches Email #1 via GoDaddy Microsoft 365 SMTP (preferred when SMTP_USER/SMTP_PASS
- * are configured) or Microsoft Graph API (when AZURE_* secrets are configured).
- * Customer is in To and info@carryint.com is in CC so both confirmation + company
- * quote-received alert live on the exact same connected Outlook thread.
+ * Dispatches Email #1 via Resend (primary when RESEND_API_KEY is set) or
+ * Microsoft Graph API (if AZURE_* secrets are configured).
+ * Customer is in To and info@carryint.com is in CC so both customer confirmation
+ * and company quote-received alert live on the exact same connected Outlook thread.
  */
 async function sendRootOutlookConfirmation(params: {
   companyInbox: string;
@@ -156,64 +162,66 @@ async function sendRootOutlookConfirmation(params: {
   includeCompanyCc: boolean;
   messageId: string;
 }): Promise<{ internetMessageId: string; conversationId: string }> {
-  if (Deno.env.get('SMTP_USER') && Deno.env.get('SMTP_PASS')) {
-    return await sendViaSmtp(params);
+  if (Deno.env.get('RESEND_API_KEY')) {
+    return await sendViaResend(params);
   }
 
-  const token = await getMicrosoftGraphToken();
-  const mailbox = encodeURIComponent(params.companyInbox);
+  if (Deno.env.get('AZURE_TENANT_ID') && Deno.env.get('AZURE_CLIENT_ID') && Deno.env.get('AZURE_CLIENT_SECRET')) {
+    const token = await getMicrosoftGraphToken();
+    const mailbox = encodeURIComponent(params.companyInbox);
 
-  const messagePayload: Record<string, unknown> = {
-    subject: stripHeaderInjection(params.subject),
-    body: {
-      contentType: 'HTML',
-      content: params.htmlBody,
-    },
-    toRecipients: [{ emailAddress: { address: params.customerEmail } }],
-    replyTo: [{ emailAddress: { address: params.companyInbox, name: 'Carryint Logistics' } }],
-  };
+    const messagePayload: Record<string, unknown> = {
+      subject: stripHeaderInjection(params.subject),
+      body: {
+        contentType: 'HTML',
+        content: params.htmlBody,
+      },
+      toRecipients: [{ emailAddress: { address: params.customerEmail } }],
+      replyTo: [{ emailAddress: { address: params.companyInbox, name: 'Carryint Logistics' } }],
+    };
 
-  if (params.includeCompanyCc) {
-    messagePayload.ccRecipients = [
-      { emailAddress: { address: params.companyInbox, name: 'Carryint Quotes Desk' } },
-    ];
-  }
+    if (params.includeCompanyCc) {
+      messagePayload.ccRecipients = [
+        { emailAddress: { address: params.companyInbox, name: 'Carryint Quotes Desk' } },
+      ];
+    }
 
-  // 1. Create message draft so Microsoft Exchange assigns internetMessageId + conversationId
-  const createRes = await fetch(`https://graph.microsoft.com/v1.0/users/${mailbox}/messages`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(messagePayload),
-  });
-
-  const draft = await createRes.json();
-  if (!createRes.ok || !draft.id) {
-    throw new Error(draft?.error?.message || 'Failed to create Outlook confirmation email.');
-  }
-
-  // 2. Send the draft immediately
-  const sendRes = await fetch(
-    `https://graph.microsoft.com/v1.0/users/${mailbox}/messages/${encodeURIComponent(draft.id)}/send`,
-    {
+    const createRes = await fetch(`https://graph.microsoft.com/v1.0/users/${mailbox}/messages`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
       },
-    }
-  );
+      body: JSON.stringify(messagePayload),
+    });
 
-  if (!sendRes.ok) {
-    const errBody = await sendRes.text();
-    throw new Error(`Failed to send Outlook confirmation email: ${errBody}`);
+    const draft = await createRes.json();
+    if (!createRes.ok || !draft.id) {
+      throw new Error(draft?.error?.message || 'Failed to create Outlook confirmation email.');
+    }
+
+    const sendRes = await fetch(
+      `https://graph.microsoft.com/v1.0/users/${mailbox}/messages/${encodeURIComponent(draft.id)}/send`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!sendRes.ok) {
+      const errBody = await sendRes.text();
+      throw new Error(`Failed to send Outlook confirmation email: ${errBody}`);
+    }
+
+    return {
+      internetMessageId: draft.internetMessageId || '',
+      conversationId: draft.conversationId || '',
+    };
   }
 
-  return {
-    internetMessageId: draft.internetMessageId || '',
-    conversationId: draft.conversationId || '',
-  };
+  throw new Error('RESEND_API_KEY is not configured yet in Supabase Edge Function Secrets.');
 }
 
 function buildConfirmationEmailHtml(params: {

@@ -8,7 +8,6 @@
 // ==============================================================================
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
-import nodemailer from 'npm:nodemailer@6.9.16';
 
 const DEFAULT_COMPANY_INBOX = 'info@carryint.com';
 
@@ -195,80 +194,62 @@ Deno.serve(async (req: Request) => {
       ? [inReplyTo]
       : [];
 
-    const useSmtp = Boolean(Deno.env.get('SMTP_USER') && Deno.env.get('SMTP_PASS'));
+    const resendApiKey = (Deno.env.get('RESEND_API_KEY') || '').trim();
+    const hasAzure = Boolean(
+      Deno.env.get('AZURE_TENANT_ID') &&
+        Deno.env.get('AZURE_CLIENT_ID') &&
+        Deno.env.get('AZURE_CLIENT_SECRET')
+    );
     let actualSentFrom = fromEmail;
 
-    if (useSmtp) {
-      const host = Deno.env.get('SMTP_HOST') || 'smtp.office365.com';
-      const port = Number(Deno.env.get('SMTP_PORT') || '587');
-      const smtpUser = (Deno.env.get('SMTP_USER') || '').trim().toLowerCase();
-      const smtpPass = Deno.env.get('SMTP_PASS') || '';
+    if (resendApiKey) {
+      const headers: Record<string, string> = {
+        'Message-ID': newMessageId,
+        'X-Entity-Ref-ID': newMessageId,
+      };
+      if (inReplyTo) headers['In-Reply-To'] = inReplyTo;
+      if (prevReferences.length > 0) headers['References'] = prevReferences.join(' ');
 
-      const transporter = nodemailer.createTransport({
-        host,
-        port,
-        secure: port === 465,
-        requireTLS: port === 587,
-        auth: { user: smtpUser, pass: smtpPass },
-        tls: { minVersion: 'TLSv1.2' },
-      });
-
-      const baseMail = {
-        to: toEmail,
-        cc: ccEmails,
+      const resendPayload: Record<string, unknown> = {
+        from: `${fromName} <${fromEmail}>`,
+        to: [toEmail],
+        reply_to: fromEmail,
         subject,
         html: bodyHtml,
-        text: bodyText || undefined,
-        messageId: newMessageId,
-        ...(inReplyTo ? { inReplyTo } : {}),
-        ...(prevReferences.length > 0 ? { references: prevReferences } : {}),
-        replyTo: `"${fromName}" <${fromEmail}>`,
+        ...(bodyText ? { text: bodyText } : {}),
+        headers,
       };
 
-      try {
-        // Attempt sending directly From the sales representative's email (works when Send As is enabled or matches SMTP_USER)
-        await transporter.sendMail({
-          ...baseMail,
-          from: `"${fromName}" <${fromEmail}>`,
-        });
-      } catch (smtpErr: any) {
-        const msg = String(smtpErr?.message || '');
-        // If Exchange Online blocks Send-As for a different rep mailbox, fall back cleanly to SMTP_USER with Rep in Display Name, Reply-To & CC
-        if (fromEmail !== smtpUser && /550|5\.7\.60|SendAsDenied|not have permissions|sender/i.test(msg)) {
-          actualSentFrom = smtpUser;
-          const fallbackCc = Array.from(new Set([...ccEmails, fromEmail]));
-          await transporter.sendMail({
-            ...baseMail,
-            from: `"${fromName} (Carryint)" <${smtpUser}>`,
-            cc: fallbackCc,
-            replyTo: `"${fromName}" <${fromEmail}>`,
-          });
-        } else {
-          return new Response(
-            JSON.stringify({
-              error: `GoDaddy Microsoft 365 SMTP send failed: ${msg}`,
-            }),
-            { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-          );
-        }
+      if (ccEmails.length > 0) {
+        resendPayload.cc = ccEmails;
       }
-    } else {
-      let token: string;
-      try {
-        token = await getMicrosoftGraphToken();
-      } catch (cfgErr: any) {
-        return new Response(
-          JSON.stringify({
-            error:
-              cfgErr?.message ||
-              'Neither GoDaddy M365 SMTP (SMTP_USER/SMTP_PASS) nor Microsoft Graph secrets are configured.',
-            needsSetup: true,
-          }),
-          { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
+      // Give the sales rep a BCC copy in their own Outlook inbox when sending from CRM
+      if (fromEmail !== companyInbox && !ccEmails.includes(fromEmail) && fromEmail !== toEmail) {
+        resendPayload.bcc = [fromEmail];
       }
 
-      // Build RFC 5322 MIME payload and send from the sales representative's Outlook mailbox
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendApiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(resendPayload),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return new Response(
+          JSON.stringify({
+            error: `Resend email send failed for ${fromEmail}: ${
+              data?.message || data?.error || `HTTP ${res.status}`
+            }`,
+          }),
+          { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    } else if (hasAzure) {
+      const token = await getMicrosoftGraphToken();
       const mimeRaw = buildThreadedMimeMessage({
         fromEmail,
         fromName,
@@ -303,6 +284,14 @@ Deno.serve(async (req: Request) => {
           { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
+    } else {
+      return new Response(
+        JSON.stringify({
+          error: 'RESEND_API_KEY is not configured yet in Supabase Edge Function Secrets.',
+          needsSetup: true,
+        }),
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
 
     // Update enquiry thread log in Supabase
