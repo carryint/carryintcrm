@@ -33,7 +33,7 @@ export const DEFAULT_ENQUIRY_AUTOMATION_CONFIG: EnquiryAutomationConfig = {
   allowedOrigins: 'https://carryint.com, https://www.carryint.com',
   confirmationSubjectTemplate: 'Quote Enquiry Received [{{enquiryNumber}}] - {{serviceType}}',
   confirmationMessageIntro:
-    'Thank you for contacting Carryint! Your shipping quote enquiry has been submitted successfully. Our logistics team is reviewing your route details and will reply shortly on this same email thread with your personalized quote.',
+    'We have successfully received your shipping enquiry! Our logistics team will review your route details and contact you within 24 hours (during the next working hours) on this same email thread with your personalized quotation.',
   addressAutocompleteMode: 'GOOGLE_WITH_FALLBACK',
   googleMapsApiKey: '',
   updatedAt: new Date().toISOString(),
@@ -536,79 +536,79 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
     .cint-qf-wrap {
       box-sizing: border-box;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
-      max-width: 660px;
+      max-width: 540px;
       margin: 0 auto;
       background: #ffffff;
       border: 1px solid #e2e8f0;
       border-top: 4px solid #ea580c;
-      border-radius: 16px;
-      padding: 28px 26px;
-      box-shadow: 0 14px 38px rgba(15, 23, 42, 0.08);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
       color: #0f172a;
     }
     .cint-qf-wrap *, .cint-qf-wrap *::before, .cint-qf-wrap *::after {
       box-sizing: border-box;
     }
     .cint-qf-header {
-      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #f1f5f9;
     }
     .cint-qf-badge {
       display: inline-block;
       background: #fff7ed;
       color: #c2410c;
       border: 1px solid #fed7aa;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
-      padding: 4px 10px;
+      padding: 3px 8px;
       border-radius: 999px;
-      margin-bottom: 8px;
     }
     .cint-qf-title {
-      margin: 0 0 6px;
-      font-size: 22px;
+      margin: 0;
+      font-size: 17px;
       line-height: 1.25;
       font-weight: 800;
       color: #0f172a;
     }
-    .cint-qf-sub {
-      margin: 0;
-      font-size: 13.5px;
-      color: #475569;
-      line-height: 1.5;
-    }
     .cint-qf-grid {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 15px;
+      gap: 10px;
     }
-    @media (min-width: 560px) {
+    @media (min-width: 500px) {
       .cint-qf-row-2 {
         display: grid;
         grid-template-columns: 1fr 1fr;
-        gap: 14px;
+        gap: 10px;
       }
     }
     .cint-qf-field {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 4px;
       position: relative;
     }
     .cint-qf-label-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
     }
     .cint-qf-label {
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 700;
       color: #1e293b;
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
     }
     .cint-qf-req {
       color: #dc2626;
@@ -617,15 +617,15 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
     .cint-qf-opt {
       color: #64748b;
       font-weight: 500;
-      font-size: 11.5px;
+      font-size: 11px;
     }
     .cint-qf-geo-tag {
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 700;
       color: #ea580c;
       background: #fff7ed;
       border: 1px solid #fed7aa;
-      padding: 2px 7px;
+      padding: 1px 6px;
       border-radius: 999px;
       white-space: nowrap;
     }
@@ -634,33 +634,33 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
     }
     .cint-qf-input, .cint-qf-select {
       width: 100%;
-      padding: 11px 13px;
-      font-size: 14px;
-      line-height: 1.4;
+      padding: 8px 11px;
+      font-size: 13px;
+      line-height: 1.35;
       color: #0f172a;
       background: #f8fafc;
       border: 1.5px solid #cbd5e1;
-      border-radius: 10px;
+      border-radius: 8px;
       outline: none;
-      transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
     }
     .cint-qf-input:focus, .cint-qf-select:focus {
       background: #ffffff;
       border-color: #ea580c;
-      box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.16);
+      box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.15);
     }
     .cint-qf-ac-list {
       display: none;
       position: absolute;
       left: 0;
       right: 0;
-      top: calc(100% + 4px);
+      top: calc(100% + 3px);
       z-index: 9999;
       background: #ffffff;
       border: 1.5px solid #fdba74;
-      border-radius: 12px;
-      box-shadow: 0 16px 34px rgba(15, 23, 42, 0.16);
-      max-height: 250px;
+      border-radius: 10px;
+      box-shadow: 0 14px 30px rgba(15, 23, 42, 0.16);
+      max-height: 210px;
       overflow-y: auto;
       padding: 4px;
     }
@@ -672,15 +672,15 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
       text-align: left;
       background: transparent;
       border: none;
-      border-radius: 8px;
-      padding: 9px 11px;
+      border-radius: 7px;
+      padding: 7px 9px;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       font-family: inherit;
-      font-size: 13px;
+      font-size: 12.5px;
       color: #0f172a;
       transition: background-color 0.12s ease;
     }
@@ -690,27 +690,27 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
     .cint-qf-ac-main {
       font-weight: 600;
       color: #0f172a;
-      line-height: 1.35;
+      line-height: 1.3;
     }
     .cint-qf-ac-zip {
       flex-shrink: 0;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 800;
       color: #c2410c;
       background: #ffedd5;
       border: 1px solid #fdba74;
-      padding: 2px 7px;
+      padding: 1px 6px;
       border-radius: 999px;
       white-space: nowrap;
     }
     .cint-qf-ac-meta {
-      padding: 7px 11px;
-      font-size: 11.5px;
+      padding: 5px 9px;
+      font-size: 11px;
       color: #64748b;
     }
     .cint-qf-verified {
       display: none;
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 600;
       color: #047857;
       margin: 0;
@@ -718,28 +718,23 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
     .cint-qf-verified.is-visible {
       display: block;
     }
-    .cint-qf-hint {
-      font-size: 11.5px;
-      color: #64748b;
-      margin: 0;
-    }
     .cint-qf-terms {
       display: flex;
       align-items: flex-start;
-      gap: 10px;
-      padding: 12px 13px;
+      gap: 8px;
+      padding: 8px 10px;
       background: #f8fafc;
       border: 1px solid #e2e8f0;
-      border-radius: 10px;
-      font-size: 12.5px;
-      line-height: 1.5;
+      border-radius: 8px;
+      font-size: 11.5px;
+      line-height: 1.4;
       color: #334155;
       cursor: pointer;
     }
     .cint-qf-terms input[type="checkbox"] {
       margin-top: 2px;
-      width: 17px;
-      height: 17px;
+      width: 15px;
+      height: 15px;
       accent-color: #ea580c;
       flex-shrink: 0;
       cursor: pointer;
@@ -752,50 +747,57 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
     .cint-qf-btn {
       width: 100%;
       border: none;
-      border-radius: 11px;
-      padding: 13px 20px;
-      font-size: 15px;
+      border-radius: 9px;
+      padding: 10px 16px;
+      font-size: 14px;
       font-weight: 800;
       color: #ffffff;
       background: linear-gradient(135deg, #ea580c 0%, #f97316 100%);
       cursor: pointer;
-      box-shadow: 0 8px 20px rgba(234, 88, 12, 0.28);
+      box-shadow: 0 6px 16px rgba(234, 88, 12, 0.25);
       transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
     }
     .cint-qf-btn:hover:not(:disabled) {
       transform: translateY(-1px);
-      box-shadow: 0 10px 24px rgba(234, 88, 12, 0.36);
+      box-shadow: 0 8px 20px rgba(234, 88, 12, 0.34);
     }
     .cint-qf-btn:disabled {
       opacity: 0.65;
       cursor: not-allowed;
     }
     .cint-qf-privacy {
-      margin: 10px 0 0;
-      font-size: 11.5px;
+      margin: 2px 0 0;
+      font-size: 10.5px;
       color: #64748b;
       text-align: center;
     }
     .cint-qf-status {
       display: none;
-      margin-top: 14px;
-      padding: 13px 14px;
+      margin-top: 8px;
+      padding: 12px 14px;
       border-radius: 10px;
-      font-size: 13px;
-      line-height: 1.5;
-      font-weight: 600;
+      font-size: 12.5px;
+      line-height: 1.45;
     }
     .cint-qf-status.is-success {
       display: block;
       background: #ecfdf5;
-      border: 1px solid #6ee7b7;
+      border: 1.5px solid #34d399;
+      border-left: 4px solid #059669;
       color: #065f46;
     }
     .cint-qf-status.is-error {
       display: block;
       background: #fef2f2;
-      border: 1px solid #fca5a5;
+      border: 1.5px solid #fca5a5;
+      border-left: 4px solid #dc2626;
       color: #991b1b;
+    }
+    .cint-qf-status-title {
+      display: block;
+      font-weight: 800;
+      font-size: 13.5px;
+      margin-bottom: 3px;
     }
     /* Anti-bot Honeypot (hidden from human visitors & screen readers) */
     .cint-qf-hp {
@@ -810,9 +812,8 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
   </style>
 
   <div class="cint-qf-header">
-    <span class="cint-qf-badge">Instant Logistics Quote</span>
-    <h3 class="cint-qf-title">Request Your Free Shipping Quote</h3>
-    <p class="cint-qf-sub">Type your pickup and delivery city or street to auto-find postal code &amp; country. You will receive an instant confirmation and a tailored quote from our logistics team.</p>
+    <h3 class="cint-qf-title">Get Your Free Shipping Quote</h3>
+    <span class="cint-qf-badge">24h Response</span>
   </div>
 
   <form id="cint-quote-form" class="cint-qf-grid" novalidate autocomplete="on">
@@ -829,7 +830,7 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
         </label>
         ${
           autocompleteMode !== 'OFF'
-            ? `<span class="cint-qf-geo-tag">&#128205; Auto Postal Code Finder</span>`
+            ? `<span class="cint-qf-geo-tag">&#128205; Auto Postal Code</span>`
             : ''
         }
       </div>
@@ -839,7 +840,7 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
           name="pickupAddress"
           type="text"
           class="cint-qf-input"
-          placeholder="Type city or street to find Postal Code &amp; Country (e.g. Deira Dubai)"
+          placeholder="City, Postal Code, Country (type city or street)"
           autocomplete="off"
           maxlength="280"
           required
@@ -847,7 +848,6 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
         <div id="cint-pickup-list" class="cint-qf-ac-list" role="listbox" aria-label="Pickup address suggestions"></div>
       </div>
       <p id="cint-pickup-verified" class="cint-qf-verified"></p>
-      <p class="cint-qf-hint">City, Postal Code, and Country all in one box — select a suggestion to auto-fill postal code.</p>
     </div>
 
     <div class="cint-qf-field">
@@ -857,7 +857,7 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
         </label>
         ${
           autocompleteMode !== 'OFF'
-            ? `<span class="cint-qf-geo-tag">&#128205; Auto Postal Code Finder</span>`
+            ? `<span class="cint-qf-geo-tag">&#128205; Auto Postal Code</span>`
             : ''
         }
       </div>
@@ -867,7 +867,7 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
           name="deliveryAddress"
           type="text"
           class="cint-qf-input"
-          placeholder="Type city or street to find Postal Code &amp; Country (e.g. Oxford Street London)"
+          placeholder="City, Postal Code, Country (type city or street)"
           autocomplete="off"
           maxlength="280"
           required
@@ -875,13 +875,12 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
         <div id="cint-delivery-list" class="cint-qf-ac-list" role="listbox" aria-label="Delivery address suggestions"></div>
       </div>
       <p id="cint-delivery-verified" class="cint-qf-verified"></p>
-      <p class="cint-qf-hint">Destination City, Postal Code, and Country all in one box.</p>
     </div>
 
     <div class="cint-qf-row-2">
       <div class="cint-qf-field">
         <label class="cint-qf-label" for="cint-email">
-          Email Address <span class="cint-qf-req">*</span>
+          Email <span class="cint-qf-req">*</span>
         </label>
         <input
           id="cint-email"
@@ -897,7 +896,7 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
 
       <div class="cint-qf-field">
         <label class="cint-qf-label" for="cint-phone">
-          Contact Number <span class="cint-qf-opt">(Optional)</span>
+          Contact <span class="cint-qf-opt">(Optional)</span>
         </label>
         <input
           id="cint-phone"
@@ -927,9 +926,8 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
     <label class="cint-qf-terms" for="cint-terms">
       <input id="cint-terms" name="termsAccepted" type="checkbox" required />
       <span>
-        I agree to Carryint's
-        <a href="${termsUrl}" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>
-        and consent to Carryint contacting me regarding this shipping quotation. <span class="cint-qf-req">*</span>
+        I accept Carryint's
+        <a href="${termsUrl}" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>. <span class="cint-qf-req">*</span>
       </span>
     </label>
 
@@ -937,11 +935,11 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
       Get Free Quote
     </button>
 
-    <p class="cint-qf-privacy">
-      &#128274; Secured with HTTPS encryption. Your personal details are kept strictly confidential and used only for your shipping quote.
-    </p>
-
     <div id="cint-status" class="cint-qf-status" role="status" aria-live="polite"></div>
+
+    <p class="cint-qf-privacy">
+      &#128274; Secured over HTTPS &bull; Your details are kept strictly confidential.
+    </p>
   </form>
 
   <script>
@@ -1319,9 +1317,19 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
       // ------------------------------------------------------------------
       // 2. FORM VALIDATION & RESILIENT SUBMISSION
       // ------------------------------------------------------------------
-      function showStatus(type, message) {
+      function showStatus(type, title, message) {
         statusBox.className = "cint-qf-status " + (type === "success" ? "is-success" : "is-error");
-        statusBox.textContent = message;
+        statusBox.textContent = "";
+        var titleEl = document.createElement("span");
+        titleEl.className = "cint-qf-status-title";
+        titleEl.textContent = (type === "success" ? "\\u2713 " : "\\u26A0 ") + title;
+        var msgEl = document.createElement("span");
+        msgEl.textContent = message;
+        statusBox.appendChild(titleEl);
+        statusBox.appendChild(msgEl);
+        try {
+          statusBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        } catch (e) {}
       }
 
       function isValidEmail(val) {
@@ -1408,34 +1416,34 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
         var honeypot = (document.getElementById("cint-website-url").value || "").trim();
 
         if (pickupAddress.length < 3) {
-          showStatus("error", "Please enter your Pickup Address (City, Postal Code, Country).");
+          showStatus("error", "Pickup Address Required", "Please enter your Pickup Address (City, Postal Code, Country).");
           document.getElementById("cint-pickup").focus();
           return;
         }
         if (deliveryAddress.length < 3) {
-          showStatus("error", "Please enter your Delivery Address (City, Postal Code, Country).");
+          showStatus("error", "Delivery Address Required", "Please enter your Delivery Address (City, Postal Code, Country).");
           document.getElementById("cint-delivery").focus();
           return;
         }
         if (!isValidEmail(email)) {
-          showStatus("error", "Please enter a valid Email Address so we can send your quote confirmation.");
+          showStatus("error", "Valid Email Required", "Please enter a valid Email Address so we can send your quote confirmation.");
           document.getElementById("cint-email").focus();
           return;
         }
         if (ALLOWED_SERVICES.indexOf(serviceType) === -1) {
-          showStatus("error", "Please select a Service from the dropdown list.");
+          showStatus("error", "Select a Service", "Please select a Service from the dropdown list.");
           document.getElementById("cint-service").focus();
           return;
         }
         if (!termsAccepted) {
-          showStatus("error", "Please accept the Terms & Conditions before requesting a quote.");
+          showStatus("error", "Terms & Conditions Required", "Please accept the Terms & Conditions before requesting a quote.");
           document.getElementById("cint-terms").focus();
           return;
         }
 
         // Honeypot silent discard
         if (honeypot.length > 0) {
-          showStatus("success", "Submission successful! Thank you for contacting Carryint.");
+          showStatus("success", "Enquiry Submitted Successfully!", "Thank you! Our team will contact you within 24 hours (next working hours).");
           form.reset();
           return;
         }
@@ -1492,14 +1500,13 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
             return submitDirectFallback(payload);
           })
           .then(function (data) {
-            var refText = data && data.enquiryNumber ? " (Reference: " + data.enquiryNumber + ")" : "";
+            var refText = data && data.enquiryNumber ? " (Ref: " + data.enquiryNumber + ")" : "";
             showStatus(
               "success",
-              "Submission successful!" +
-                refText +
-                (data && data.emailSent === false
-                  ? " Your enquiry has been received by our logistics team and we will email your quote to " + email + " shortly."
-                  : " A confirmation email has been sent to " + email + ". Our team will reply shortly with your quote.")
+              "Enquiry Submitted Successfully!" + refText,
+              "We have successfully received your shipping enquiry. A confirmation email has been sent to " +
+                email +
+                " and our team will contact you within 24 hours (next working hours)."
             );
             form.reset();
             var v1 = document.getElementById("cint-pickup-verified");
@@ -1512,6 +1519,7 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
             console.error("[Carryint Quote Form] Submission error. Ensure schema_enquiries.sql is executed in Supabase and enquiry-intake Edge Function is deployed.", err);
             showStatus(
               "error",
+              "Unable to Submit Right Now",
               err && err.isValidationError
                 ? err.message
                 : "We could not connect to the quote server right now. Please try again in a moment or email us directly at " + COMPANY_INBOX + "."

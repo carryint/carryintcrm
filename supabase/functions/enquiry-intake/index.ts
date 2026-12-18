@@ -179,30 +179,103 @@ function buildConfirmationEmailHtml(params: {
   introText: string;
   companyInbox: string;
 }): string {
+  const submittedReadable = new Date(params.submittedAt).toUTCString();
+
   return `<!DOCTYPE html>
-<html>
-<body style="margin:0;padding:18px;background:#f8fafc;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">
-  <table cellpadding="0" cellspacing="0" border="0" style="max-width:620px;width:100%;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-top:4px solid #ea580c;border-radius:12px;overflow:hidden;">
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+</head>
+<body style="margin:0;padding:24px 12px;background-color:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">
+  <table cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:620px;margin:0 auto;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 8px 28px rgba(15,23,42,0.08);">
+    <!-- Top Orange Accent Bar -->
     <tr>
-      <td style="padding:24px 26px 16px;background:#0f172a;color:#ffffff;">
-        <div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#fb923c;">Carryint International Logistics</div>
-        <h2 style="margin:6px 0 4px;font-size:20px;color:#ffffff;">Quote Enquiry Submitted Successfully</h2>
-        <div style="font-size:12px;color:#cbd5e1;">Reference: <strong style="color:#ffffff;">${escapeHtml(
-          params.enquiryNumber
-        )}</strong> &nbsp;•&nbsp; Service: <strong style="color:#fdba74;">${escapeHtml(
-    params.serviceType
-  )}</strong></div>
+      <td style="height:6px;background-color:#ea580c;font-size:0;line-height:0;">&nbsp;</td>
+    </tr>
+
+    <!-- Executive Brand Hero Header -->
+    <tr>
+      <td style="padding:26px 28px 22px;background-color:#0f172a;color:#ffffff;">
+        <table cellpadding="0" cellspacing="0" border="0" width="100%">
+          <tr>
+            <td style="vertical-align:middle;">
+              <div style="font-size:11px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:#fb923c;">
+                CARRYINT INTERNATIONAL LOGISTICS
+              </div>
+              <h1 style="margin:8px 0 6px;font-size:22px;line-height:1.25;font-weight:800;color:#ffffff;">
+                &#10003; Enquiry Successfully Received!
+              </h1>
+              <div style="font-size:13px;color:#cbd5e1;">
+                Thank you for choosing Carryint for your <strong style="color:#fdba74;">${escapeHtml(
+                  params.serviceType
+                )}</strong> shipment.
+              </div>
+            </td>
+            <td align="right" style="vertical-align:top;white-space:nowrap;padding-left:12px;">
+              <span style="display:inline-block;background-color:#ea580c;color:#ffffff;font-size:11px;font-weight:800;letter-spacing:0.6px;padding:6px 12px;border-radius:999px;">
+                ${escapeHtml(params.enquiryNumber)}
+              </span>
+            </td>
+          </tr>
+        </table>
       </td>
     </tr>
-    <tr>
-      <td style="padding:22px 26px;font-size:14px;line-height:1.6;color:#334155;">
-        <p style="margin:0 0 14px;">Dear Customer,</p>
-        <p style="margin:0 0 18px;">${escapeHtml(params.introText)}</p>
 
-        <table cellpadding="10" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;">
+    <!-- Highlighted 24-Hour Next Working Hours Response Callout -->
+    <tr>
+      <td style="padding:20px 28px 0;">
+        <table cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#fff7ed;border:1px solid #fed7aa;border-left:4px solid #ea580c;border-radius:10px;">
           <tr>
-            <td style="border-bottom:1px solid #e2e8f0;font-weight:700;color:#475569;width:36%;">Enquiry Number</td>
-            <td style="border-bottom:1px solid #e2e8f0;font-weight:700;color:#ea580c;">${escapeHtml(
+            <td style="padding:14px 16px;">
+              <div style="font-size:13px;font-weight:800;color:#9a3412;margin-bottom:4px;">
+                &#9201; Our Team Will Contact You Within 24 Hours (Next Working Hours)
+              </div>
+              <div style="font-size:13px;line-height:1.55;color:#431407;">
+                ${escapeHtml(params.introText)}
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+
+    <!-- Route Highlights Card -->
+    <tr>
+      <td style="padding:18px 28px 0;">
+        <table cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+          <tr>
+            <td width="50%" style="padding:14px 16px;vertical-align:top;border-right:1px solid #e2e8f0;">
+              <div style="font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#059669;margin-bottom:4px;">
+                &#9679; Pickup Location
+              </div>
+              <div style="font-size:13px;font-weight:700;color:#0f172a;line-height:1.4;">
+                ${escapeHtml(params.pickupAddress)}
+              </div>
+            </td>
+            <td width="50%" style="padding:14px 16px;vertical-align:top;">
+              <div style="font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#ea580c;margin-bottom:4px;">
+                &#9679; Delivery Location
+              </div>
+              <div style="font-size:13px;font-weight:700;color:#0f172a;line-height:1.4;">
+                ${escapeHtml(params.deliveryAddress)}
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+
+    <!-- Full Enquiry Details Table -->
+    <tr>
+      <td style="padding:18px 28px 0;">
+        <div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#64748b;margin-bottom:8px;">
+          Your Quote Enquiry Summary
+        </div>
+        <table cellpadding="9" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;border:1px solid #e2e8f0;border-radius:10px;font-size:13px;">
+          <tr style="background-color:#f8fafc;">
+            <td style="border-bottom:1px solid #e2e8f0;font-weight:700;color:#475569;width:38%;">Reference Number</td>
+            <td style="border-bottom:1px solid #e2e8f0;font-weight:800;color:#ea580c;">${escapeHtml(
               params.enquiryNumber
             )}</td>
           </tr>
@@ -212,19 +285,7 @@ function buildConfirmationEmailHtml(params: {
               params.serviceType
             )}</td>
           </tr>
-          <tr>
-            <td style="border-bottom:1px solid #e2e8f0;font-weight:700;color:#475569;">Pickup Address</td>
-            <td style="border-bottom:1px solid #e2e8f0;color:#0f172a;">${escapeHtml(
-              params.pickupAddress
-            )}</td>
-          </tr>
-          <tr>
-            <td style="border-bottom:1px solid #e2e8f0;font-weight:700;color:#475569;">Delivery Address</td>
-            <td style="border-bottom:1px solid #e2e8f0;color:#0f172a;">${escapeHtml(
-              params.deliveryAddress
-            )}</td>
-          </tr>
-          <tr>
+          <tr style="background-color:#f8fafc;">
             <td style="border-bottom:1px solid #e2e8f0;font-weight:700;color:#475569;">Customer Email</td>
             <td style="border-bottom:1px solid #e2e8f0;color:#0f172a;">${escapeHtml(
               params.email
@@ -236,30 +297,53 @@ function buildConfirmationEmailHtml(params: {
               params.phone ? escapeHtml(params.phone) : 'Not provided'
             }</td>
           </tr>
-          <tr>
+          <tr style="background-color:#f8fafc;">
             <td style="font-weight:700;color:#475569;">Submitted On</td>
-            <td style="color:#475569;">${escapeHtml(new Date(params.submittedAt).toUTCString())}</td>
+            <td style="color:#475569;font-size:12px;">${escapeHtml(submittedReadable)}</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+
+    <!-- What Happens Next -->
+    <tr>
+      <td style="padding:18px 28px 22px;font-size:13px;line-height:1.6;color:#334155;">
+        <div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#64748b;margin-bottom:8px;">
+          What Happens Next
+        </div>
+        <table cellpadding="0" cellspacing="0" border="0" width="100%" style="font-size:12.5px;color:#334155;">
+          <tr>
+            <td style="padding:4px 0;"><strong style="color:#ea580c;">1.</strong> A dedicated Carryint logistics consultant reviews your route &amp; service options.</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;"><strong style="color:#ea580c;">2.</strong> You will receive your customized quotation directly on <strong>this same email thread</strong> within <strong>24 hours (next working hours)</strong>.</td>
+          </tr>
+          <tr>
+            <td style="padding:4px 0;"><strong style="color:#ea580c;">3.</strong> Want to share cargo weight, dimensions, or target pickup date right away? Simply hit <strong>Reply</strong> to this email.</td>
           </tr>
         </table>
 
-        <p style="margin:18px 0 0;font-size:13px;color:#475569;">
-          Our sales representative will reply directly on this email thread with your personalized quote. If you have any additional cargo details (weight, dimensions, or preferred shipping date), simply reply to this email.
-        </p>
-
         <p style="margin:18px 0 0;font-size:13px;color:#0f172a;">
-          Best Regards,<br/>
-          <strong>Carryint Logistics Team</strong><br/>
-          <a href="mailto:${escapeHtml(params.companyInbox)}" style="color:#ea580c;text-decoration:none;">${escapeHtml(
+          Warm Regards,<br />
+          <strong style="font-size:14px;">Carryint Logistics Team</strong><br />
+          <a href="mailto:${escapeHtml(
+            params.companyInbox
+          )}" style="color:#ea580c;font-weight:700;text-decoration:none;">${escapeHtml(
     params.companyInbox
   )}</a> &nbsp;|&nbsp;
-          <a href="https://carryint.com" target="_blank" rel="noopener noreferrer" style="color:#0f172a;text-decoration:none;">carryint.com</a>
+          <a href="https://carryint.com" target="_blank" rel="noopener noreferrer" style="color:#0f172a;font-weight:700;text-decoration:none;">www.carryint.com</a>
         </p>
       </td>
     </tr>
+
+    <!-- Footer -->
     <tr>
-      <td style="padding:12px 26px;background:#f1f5f9;font-size:11px;color:#64748b;text-align:center;">
-        Terms &amp; Conditions accepted at submission:
-        <a href="${escapeHtml(params.termsUrl)}" target="_blank" rel="noopener noreferrer" style="color:#ea580c;">${escapeHtml(
+      <td style="padding:14px 28px;background-color:#f8fafc;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;text-align:center;">
+        Air Cargo &bull; Sea Cargo &bull; Home Moving &bull; Baggage Shipping<br />
+        Terms &amp; Conditions accepted upon submission:
+        <a href="${escapeHtml(
+          params.termsUrl
+        )}" target="_blank" rel="noopener noreferrer" style="color:#ea580c;text-decoration:underline;">${escapeHtml(
     params.termsUrl
   )}</a>
       </td>
@@ -386,7 +470,7 @@ Deno.serve(async (req: Request) => {
       cfg?.confirmationSubjectTemplate || 'Quote Enquiry Received [{{enquiryNumber}}] - {{serviceType}}';
     const introText =
       cfg?.confirmationMessageIntro ||
-      'Thank you for contacting Carryint! Your shipping quote enquiry has been submitted successfully. Our logistics team is reviewing your route details and will reply shortly on this same email thread with your personalized quote.';
+      'We have successfully received your shipping enquiry! Our logistics team will review your route details and contact you within 24 hours (during the next working hours) on this same email thread with your personalized quotation.';
 
     // 7. Generate sequential enquiry number
     const year = new Date().getFullYear();

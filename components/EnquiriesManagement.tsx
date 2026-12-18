@@ -154,9 +154,101 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
   const [configSavedNotice, setConfigSavedNotice] = useState(false);
   const [wpViewMode, setWpViewMode] = useState<'code' | 'preview'>('code');
   const [copiedHtml, setCopiedHtml] = useState(false);
+  const [copiedSql, setCopiedSql] = useState(false);
   const [showSetupSteps, setShowSetupSteps] = useState(false);
   const [healthStatus, setHealthStatus] = useState<BackendHealthStatus | null>(null);
   const [isCheckingHealth, setIsCheckingHealth] = useState(false);
+
+  const handleCopyEnquiriesSql = async () => {
+    const sql = `-- Run in Supabase SQL Editor (creates Enquiries, Signatures & Automation tables)
+CREATE TABLE IF NOT EXISTS public.enquiries (
+  id TEXT PRIMARY KEY,
+  "enquiryNumber" TEXT NOT NULL,
+  "pickupAddress" TEXT NOT NULL,
+  "deliveryAddress" TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT DEFAULT '',
+  "serviceType" TEXT NOT NULL,
+  "termsAccepted" BOOLEAN NOT NULL DEFAULT true,
+  "termsAcceptedAt" TEXT NOT NULL,
+  "termsUrl" TEXT DEFAULT 'https://carryint.com/terms-of-use/',
+  source TEXT NOT NULL DEFAULT 'WORDPRESS_WEB_FORM',
+  status TEXT NOT NULL DEFAULT 'NEW',
+  "assignedToUserId" TEXT,
+  "assignedToName" TEXT,
+  "linkedQuotationId" TEXT,
+  "linkedQuotationNumber" TEXT,
+  notes TEXT DEFAULT '',
+  "threadSubject" TEXT NOT NULL,
+  "threadRootMessageId" TEXT,
+  "threadLastMessageId" TEXT,
+  "threadConversationId" TEXT,
+  "threadReferences" JSONB NOT NULL DEFAULT '[]'::jsonb,
+  "emailLogs" JSONB NOT NULL DEFAULT '[]'::jsonb,
+  "createdAt" TEXT NOT NULL,
+  "updatedAt" TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_enquiries_created_at_desc ON public.enquiries ("createdAt" DESC);
+ALTER TABLE public.enquiries ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow all access to enquiries" ON public.enquiries;
+CREATE POLICY "Allow all access to enquiries" ON public.enquiries FOR ALL USING (true) WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS public.representative_signatures (
+  "userId" TEXT PRIMARY KEY,
+  "userName" TEXT NOT NULL,
+  "outlookEmail" TEXT NOT NULL,
+  "jobTitle" TEXT DEFAULT '',
+  department TEXT DEFAULT 'Sales & Logistics',
+  phone TEXT DEFAULT '',
+  whatsapp TEXT DEFAULT '',
+  website TEXT DEFAULT 'https://carryint.com',
+  "customNote" TEXT DEFAULT '',
+  "customHtml" TEXT DEFAULT '',
+  "includeCompanyLogo" BOOLEAN NOT NULL DEFAULT true,
+  enabled BOOLEAN NOT NULL DEFAULT true,
+  "updatedAt" TEXT NOT NULL
+);
+ALTER TABLE public.representative_signatures ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow all access to representative_signatures" ON public.representative_signatures;
+CREATE POLICY "Allow all access to representative_signatures" ON public.representative_signatures FOR ALL USING (true) WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS public.enquiry_automation_settings (
+  id TEXT PRIMARY KEY DEFAULT 'default',
+  "companyInboxEmail" TEXT NOT NULL DEFAULT 'info@carryint.com',
+  "termsUrl" TEXT NOT NULL DEFAULT 'https://carryint.com/terms-of-use/',
+  "supabaseEdgeFunctionUrl" TEXT NOT NULL DEFAULT 'https://beqyvmcizjlcmkpqdkio.supabase.co/functions/v1/enquiry-intake',
+  "replyEdgeFunctionUrl" TEXT NOT NULL DEFAULT 'https://beqyvmcizjlcmkpqdkio.supabase.co/functions/v1/enquiry-outlook-reply',
+  "autoConfirmCustomer" BOOLEAN NOT NULL DEFAULT true,
+  "autoNotifyCompany" BOOLEAN NOT NULL DEFAULT true,
+  "connectedThreadMode" TEXT NOT NULL DEFAULT 'SINGLE_CC_THREAD',
+  "allowedOrigins" TEXT NOT NULL DEFAULT 'https://carryint.com, https://www.carryint.com',
+  "confirmationSubjectTemplate" TEXT NOT NULL DEFAULT 'Quote Enquiry Received [{{enquiryNumber}}] - {{serviceType}}',
+  "confirmationMessageIntro" TEXT NOT NULL DEFAULT 'We have successfully received your shipping enquiry! Our logistics team will review your route details and contact you within 24 hours (during the next working hours) on this same email thread with your personalized quotation.',
+  "addressAutocompleteMode" TEXT NOT NULL DEFAULT 'GOOGLE_WITH_FALLBACK',
+  "googleMapsApiKey" TEXT DEFAULT '',
+  "updatedAt" TEXT
+);
+ALTER TABLE public.enquiry_automation_settings ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow all access to enquiry_automation_settings" ON public.enquiry_automation_settings;
+CREATE POLICY "Allow all access to enquiry_automation_settings" ON public.enquiry_automation_settings FOR ALL USING (true) WITH CHECK (true);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'enquiries'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.enquiries;
+  END IF;
+END $$;`;
+    try {
+      await navigator.clipboard.writeText(sql);
+      setCopiedSql(true);
+      setTimeout(() => setCopiedSql(false), 3000);
+    } catch {
+      alert('Copy failed — open schema_enquiries.sql from the repository.');
+    }
+  };
 
   // Interactive visual preview state (for testing live postal code recommendations inside CRM)
   const [previewPickup, setPreviewPickup] = useState('');
@@ -1139,6 +1231,26 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
                     1. Supabase Enquiries Table
                   </div>
                   <p className="text-[11px] mt-1 opacity-90">{healthStatus.enquiriesTableMsg}</p>
+                  {!healthStatus.enquiriesTableOk && (
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                      <button
+                        type="button"
+                        onClick={handleCopyEnquiriesSql}
+                        className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[10px] font-black flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedSql ? <Check size={11} /> : <Copy size={11} />}
+                        {copiedSql ? 'SQL Copied!' : 'Copy SQL Script'}
+                      </button>
+                      <a
+                        href="https://supabase.com/dashboard/project/beqyvmcizjlcmkpqdkio/sql/new"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1 rounded-lg bg-white border border-red-300 text-red-800 hover:bg-red-100 text-[10px] font-bold inline-flex items-center gap-1"
+                      >
+                        Open SQL Editor <ExternalLink size={10} />
+                      </a>
+                    </div>
+                  )}
                 </div>
 
                 <div
@@ -1157,6 +1269,16 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
                     2. WordPress Intake + Auto-Email
                   </div>
                   <p className="text-[11px] mt-1 opacity-90">{healthStatus.intakeFunctionMsg}</p>
+                  {!healthStatus.intakeFunctionOk && (
+                    <a
+                      href="https://supabase.com/dashboard/project/beqyvmcizjlcmkpqdkio/functions"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-black inline-flex items-center gap-1"
+                    >
+                      Open Edge Functions <ExternalLink size={10} />
+                    </a>
+                  )}
                 </div>
 
                 <div
@@ -1308,16 +1430,16 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
                   />
                 </div>
               ) : (
-                /* Interactive Visual Preview of the WordPress Form (Test Postal Code Autocomplete Live!) */
+                /* Compact Interactive Visual Preview of the WordPress Form */
                 <div className="bg-slate-100 p-4 rounded-xl border border-gray-200">
-                  <div className="max-w-lg mx-auto bg-white rounded-2xl border border-gray-200 border-t-4 border-t-orange-600 p-5 shadow-md space-y-3.5">
-                    <div>
-                      <span className="inline-block bg-orange-50 text-orange-700 border border-orange-200 text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full">
-                        Interactive Preview — Try Typing a City or Street!
-                      </span>
-                      <h4 className="text-lg font-black text-slate-900 mt-1">
-                        Request Your Free Shipping Quote
+                  <div className="max-w-md mx-auto bg-white rounded-xl border border-gray-200 border-t-4 border-t-orange-600 p-4 shadow-md space-y-2.5">
+                    <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+                      <h4 className="text-base font-black text-slate-900">
+                        Get Your Free Shipping Quote
                       </h4>
+                      <span className="bg-orange-50 text-orange-700 border border-orange-200 text-[10px] font-black uppercase px-2 py-0.5 rounded-full">
+                        24h Response
+                      </span>
                     </div>
                     <div className="space-y-1 relative">
                       <div className="flex items-center justify-between">
@@ -1325,17 +1447,17 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
                           Pickup Address <span className="text-red-600">*</span>
                         </label>
                         <span className="text-[10px] font-bold text-orange-600 bg-orange-50 px-2 py-0.5 rounded-full border border-orange-200">
-                          Auto Postal Code Finder
+                          Auto Postal Code
                         </span>
                       </div>
                       <input
                         value={previewPickup}
                         onChange={(e) => handlePreviewAddressInput('pickup', e.target.value)}
-                        placeholder="Type city or street (e.g. Oxford Street London, Kochi India)..."
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-orange-500 text-xs text-slate-900 outline-none"
+                        placeholder="City, Postal Code, Country (type city or street)"
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-orange-500 text-xs text-slate-900 outline-none"
                       />
                       {previewPickupResults.length > 0 && (
-                        <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-orange-300 rounded-xl shadow-xl max-h-48 overflow-y-auto p-1">
+                        <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-orange-300 rounded-xl shadow-xl max-h-44 overflow-y-auto p-1">
                           {previewPickupResults.map((item, i) => (
                             <button
                               key={i}
@@ -1344,7 +1466,7 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
                                 setPreviewPickup(item.singleLine);
                                 setPreviewPickupResults([]);
                               }}
-                              className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-orange-50 flex items-center justify-between gap-2 text-xs"
+                              className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-orange-50 flex items-center justify-between gap-2 text-xs"
                             >
                               <span className="font-semibold text-slate-900">{item.singleLine}</span>
                               {item.postalCode && (
@@ -1363,17 +1485,17 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
                           Delivery Address <span className="text-red-600">*</span>
                         </label>
                         <span className="text-[10px] font-bold text-orange-600 bg-orange-50 px-2 py-0.5 rounded-full border border-orange-200">
-                          Auto Postal Code Finder
+                          Auto Postal Code
                         </span>
                       </div>
                       <input
                         value={previewDelivery}
                         onChange={(e) => handlePreviewAddressInput('delivery', e.target.value)}
-                        placeholder="Type destination city or street to find postal code..."
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-orange-500 text-xs text-slate-900 outline-none"
+                        placeholder="City, Postal Code, Country (type city or street)"
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-orange-500 text-xs text-slate-900 outline-none"
                       />
                       {previewDeliveryResults.length > 0 && (
-                        <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-orange-300 rounded-xl shadow-xl max-h-48 overflow-y-auto p-1">
+                        <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-orange-300 rounded-xl shadow-xl max-h-44 overflow-y-auto p-1">
                           {previewDeliveryResults.map((item, i) => (
                             <button
                               key={i}
@@ -1382,7 +1504,7 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
                                 setPreviewDelivery(item.singleLine);
                                 setPreviewDeliveryResults([]);
                               }}
-                              className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-orange-50 flex items-center justify-between gap-2 text-xs"
+                              className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-orange-50 flex items-center justify-between gap-2 text-xs"
                             >
                               <span className="font-semibold text-slate-900">{item.singleLine}</span>
                               {item.postalCode && (
@@ -1395,25 +1517,25 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
                         </div>
                       )}
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div className="space-y-1">
                         <label className="text-xs font-bold text-slate-800">
-                          Email Address <span className="text-red-600">*</span>
+                          Email <span className="text-red-600">*</span>
                         </label>
                         <input
                           disabled
                           placeholder="you@example.com"
-                          className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs"
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs"
                         />
                       </div>
                       <div className="space-y-1">
                         <label className="text-xs font-bold text-slate-800">
-                          Contact Number <span className="text-gray-400 font-normal">(Optional)</span>
+                          Contact <span className="text-gray-400 font-normal">(Optional)</span>
                         </label>
                         <input
                           disabled
                           placeholder="+971 50 000 0000"
-                          className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs"
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs"
                         />
                       </div>
                     </div>
@@ -1423,7 +1545,7 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
                       </label>
                       <select
                         disabled
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 text-xs"
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 text-xs"
                       >
                         <option>Air Cargo</option>
                         <option>Sea Cargo</option>
@@ -1431,10 +1553,10 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
                         <option>Baggage Shipping</option>
                       </select>
                     </div>
-                    <div className="flex items-start gap-2 p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                    <div className="flex items-start gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-700">
                       <input type="checkbox" checked readOnly className="mt-0.5 accent-orange-600" />
                       <span>
-                        I agree to Carryint&apos;s{' '}
+                        I accept Carryint&apos;s{' '}
                         <a
                           href={configDraft.termsUrl || DEFAULT_TERMS_URL}
                           target="_blank"
@@ -1448,10 +1570,17 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
                     <button
                       type="button"
                       disabled
-                      className="w-full py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-orange-500 text-white font-black text-sm shadow"
+                      className="w-full py-2 rounded-lg bg-gradient-to-r from-orange-600 to-orange-500 text-white font-black text-xs shadow"
                     >
                       Get Free Quote
                     </button>
+                    {/* Sample Bottom Success Message Preview */}
+                    <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-300 border-l-4 border-l-emerald-600 text-[11px] text-emerald-900">
+                      <p className="font-black">✓ Enquiry Submitted Successfully! (Ref: ENQ-2026-0001)</p>
+                      <p className="mt-0.5">
+                        We have successfully received your shipping enquiry. A confirmation email has been sent and our team will contact you within 24 hours (next working hours).
+                      </p>
+                    </div>
                   </div>
                 </div>
               )}

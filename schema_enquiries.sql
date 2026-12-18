@@ -89,7 +89,7 @@ CREATE TABLE IF NOT EXISTS public.enquiry_automation_settings (
   "connectedThreadMode" TEXT NOT NULL DEFAULT 'SINGLE_CC_THREAD',
   "allowedOrigins" TEXT NOT NULL DEFAULT 'https://carryint.com, https://www.carryint.com',
   "confirmationSubjectTemplate" TEXT NOT NULL DEFAULT 'Quote Enquiry Received [{{enquiryNumber}}] - {{serviceType}}',
-  "confirmationMessageIntro" TEXT NOT NULL DEFAULT 'Thank you for contacting Carryint! We have received your shipping quote enquiry and our logistics team is reviewing your route details.',
+  "confirmationMessageIntro" TEXT NOT NULL DEFAULT 'We have successfully received your shipping enquiry! Our logistics team will review your route details and contact you within 24 hours (during the next working hours) on this same email thread with your personalized quotation.',
   "addressAutocompleteMode" TEXT NOT NULL DEFAULT 'GOOGLE_WITH_FALLBACK',
   "googleMapsApiKey" TEXT DEFAULT '',
   "updatedAt" TEXT
