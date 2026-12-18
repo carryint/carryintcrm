@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Customer, Quotation, QuotationItem, CustomerCategory, QuotationStatus, CompanyInfo, User as UserType, AuditLog } from '../types';
+import { Customer, Quotation, QuotationItem, CustomerCategory, QuotationStatus, CompanyInfo, User as UserType, AuditLog, Enquiry } from '../types';
 import { COMMODITY_TYPES, DESTINATION_COUNTRIES } from '../constants';
 import { generateId } from '../utils';
 import { safeStorage } from '../safeStorage';
@@ -114,6 +114,7 @@ const DecimalInput: React.FC<DecimalInputProps> = ({
 
 interface QuotationFormProps {
   initialQuotation?: Quotation | null;
+  prefillEnquiry?: Enquiry | null;
   existingQuotations: Quotation[];
   customers: Customer[];
   onSave: (quotation: Quotation, andPreview?: boolean) => void;
@@ -160,6 +161,7 @@ const generateQuotationNumber = (existingQuotations: Quotation[]): string => {
 
 export const QuotationForm: React.FC<QuotationFormProps> = ({
   initialQuotation,
+  prefillEnquiry = null,
   existingQuotations,
   customers,
   onSave,
@@ -206,17 +208,30 @@ export const QuotationForm: React.FC<QuotationFormProps> = ({
   };
 
   // Customer Information
-  const [customerName, setCustomerName] = useState<string>(initialQuotation?.customerName || '');
-  const [customerAddress, setCustomerAddress] = useState<string>(initialQuotation?.customerAddress || '');
-  const [customerContact, setCustomerContact] = useState<string>(initialQuotation?.customerContact || '');
-  const [customerEmail, setCustomerEmail] = useState<string>(initialQuotation?.customerEmail || '');
+  const [customerName, setCustomerName] = useState<string>(
+    initialQuotation?.customerName ||
+      (prefillEnquiry ? prefillEnquiry.email.split('@')[0].replace(/[._-]+/g, ' ') : '')
+  );
+  const [customerAddress, setCustomerAddress] = useState<string>(
+    initialQuotation?.customerAddress || prefillEnquiry?.pickupAddress || ''
+  );
+  const [customerContact, setCustomerContact] = useState<string>(
+    initialQuotation?.customerContact || prefillEnquiry?.phone || ''
+  );
+  const [customerEmail, setCustomerEmail] = useState<string>(
+    initialQuotation?.customerEmail || prefillEnquiry?.email || ''
+  );
   const [customerVat, setCustomerVat] = useState<string>(initialQuotation?.customerVat || '');
 
   // Routing
   const [pickupAddress, setPickupAddress] = useState<string>(
-    initialQuotation?.pickupAddress || 'Mo2, Al Khabeesi Building, Deira, Dubai, UAE'
+    initialQuotation?.pickupAddress ||
+      prefillEnquiry?.pickupAddress ||
+      'Mo2, Al Khabeesi Building, Deira, Dubai, UAE'
   );
-  const [deliveryAddress, setDeliveryAddress] = useState<string>(initialQuotation?.deliveryAddress || '');
+  const [deliveryAddress, setDeliveryAddress] = useState<string>(
+    initialQuotation?.deliveryAddress || prefillEnquiry?.deliveryAddress || ''
+  );
   const [originCountry, setOriginCountry] = useState<string>(initialQuotation?.originCountry || 'United Arab Emirates');
   const [destinationCountry, setDestinationCountry] = useState<string>(initialQuotation?.destinationCountry || 'United Arab Emirates');
 
@@ -226,8 +241,10 @@ export const QuotationForm: React.FC<QuotationFormProps> = ({
       ? initialQuotation.items
       : [
           {
-            commodityType: 'General Cargo',
-            description: '',
+            commodityType: prefillEnquiry?.serviceType || 'General Cargo',
+            description: prefillEnquiry
+              ? `Quote for ${prefillEnquiry.serviceType} (${prefillEnquiry.enquiryNumber})`
+              : '',
             weight: 0,
             quantity: 1,
             cbm: 0,

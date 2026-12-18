@@ -15,7 +15,8 @@ import {
   BookOpen,
   UserCheck,
   Lock,
-  LogOut
+  LogOut,
+  Inbox
 } from 'lucide-react';
 import { User, UserRole } from '../types';
 
@@ -27,6 +28,7 @@ interface SidebarProps {
   currentUser?: User | null;
   isMobileOrShort?: boolean;
   onLogout?: () => void;
+  newEnquiriesCount?: number;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({ 
@@ -36,7 +38,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   onClose, 
   currentUser,
   isMobileOrShort = false,
-  onLogout
+  onLogout,
+  newEnquiriesCount = 0
 }) => {
   const role: UserRole = currentUser?.role || 'STAFF';
 
@@ -64,6 +67,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     label: string;
     icon: any;
     section?: string;
+    badge?: number;
   }
 
   // Build menu items dynamically per role with grouped sections
@@ -72,6 +76,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       return [
         { id: 'dashboard', label: 'Operations Dashboard', icon: LayoutDashboard, section: 'Workspace' },
         { id: 'staff-dashboard', label: 'My Sales Workspace', icon: UserCheck, section: 'Workspace' },
+        { id: 'enquiries', label: 'Enquiries', icon: Inbox, section: 'Sales & Logistics', badge: newEnquiriesCount },
         { id: 'invoices', label: 'Invoices', icon: Receipt, section: 'Sales & Logistics' },
         { id: 'tracking', label: 'Shipment Tracking', icon: Truck, section: 'Sales & Logistics' },
         { id: 'create-invoice', label: 'Create Invoice', icon: PlusCircle, section: 'Sales & Logistics' },
@@ -100,6 +105,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       return [
         { id: 'dashboard', label: 'Business Dashboard', icon: LayoutDashboard, section: 'Workspace' },
         { id: 'monthly-closing', label: 'Sales Closing Dashboard', icon: Lock, section: 'Workspace' },
+        { id: 'enquiries', label: 'Enquiries & Automation', icon: Inbox, section: 'Sales & Operations', badge: newEnquiriesCount },
         { id: 'invoices', label: 'Invoices (Edit & Manage)', icon: Receipt, section: 'Sales & Operations' },
         { id: 'tracking', label: 'Shipment Tracking & WP', icon: Truck, section: 'Sales & Operations' },
         { id: 'quotations', label: 'Quotations', icon: FileCheck, section: 'Sales & Operations' },
@@ -119,6 +125,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       { id: 'dashboard', label: 'Executive Dashboard', icon: LayoutDashboard, section: 'Core Workspace' },
       { id: 'monthly-closing', label: 'Sales Closing Dashboard', icon: Lock, section: 'Core Workspace' },
       { id: 'user-analytics', label: 'Users & Work Reports', icon: UserCheck, section: 'Core Workspace' },
+      { id: 'enquiries', label: 'Enquiries & Automation', icon: Inbox, section: 'Sales & Logistics', badge: newEnquiriesCount },
       { id: 'invoices', label: 'Invoices', icon: Receipt, section: 'Sales & Logistics' },
       { id: 'tracking', label: 'Shipment Tracking & WP', icon: Truck, section: 'Sales & Logistics' },
       { id: 'quotations', label: 'Quotations', icon: FileCheck, section: 'Sales & Logistics' },
@@ -293,9 +300,15 @@ const Sidebar: React.FC<SidebarProps> = ({
                     }`} 
                   />
                   <span className="text-xs sm:text-[13px] truncate">{item.label}</span>
-                  {isActive && (
+                  {item.badge && item.badge > 0 ? (
+                    <span className={`ml-auto text-[10px] font-black px-1.5 py-0.5 rounded-full shrink-0 ${
+                      isActive ? 'bg-black text-orange-400' : 'bg-orange-500 text-white'
+                    }`}>
+                      {item.badge}
+                    </span>
+                  ) : isActive ? (
                     <span className="ml-auto w-1.5 h-1.5 rounded-full bg-black shadow-sm shrink-0"></span>
-                  )}
+                  ) : null}
                 </button>
               </React.Fragment>
             );

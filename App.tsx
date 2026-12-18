@@ -18,9 +18,11 @@ import AccountantDashboard from './components/AccountantDashboard';
 import UserAnalyticsDashboard from './components/UserAnalyticsDashboard';
 import CarrierAwbModal from './components/CarrierAwbModal';
 import TrackingManagement from './components/TrackingManagement';
+import EnquiriesManagement from './components/EnquiriesManagement';
 import { supabase } from './supabase';
 import { safeStorage } from './safeStorage';
-import { Customer, Vendor, Invoice, CompanyInfo, User, Expense, AdjustmentNote, Quotation, PaymentStatus, MonthlySalesClosing } from './types';
+import { Customer, Vendor, Invoice, CompanyInfo, User, Expense, AdjustmentNote, Quotation, PaymentStatus, MonthlySalesClosing, Enquiry, RepresentativeSignature, EnquiryAutomationConfig } from './types';
+import { DEFAULT_ENQUIRY_AUTOMATION_CONFIG, sortEnquiriesNewestFirst } from './enquiryService';
 import { MonthlySalesClosingModal } from './components/MonthlySalesClosingModal';
 import { MonthlySalesClosingBanner } from './components/MonthlySalesClosingBanner';
 import { MonthlyClosingDashboard } from './components/MonthlyClosingDashboard';
@@ -91,6 +93,12 @@ const App: React.FC = () => {
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [selectedQuotation, setSelectedQuotation] = useState<Quotation | null>(null);
   const [editingQuotation, setEditingQuotation] = useState<Quotation | null>(null);
+  const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
+  const [representativeSignatures, setRepresentativeSignatures] = useState<RepresentativeSignature[]>([]);
+  const [enquiryAutomationConfig, setEnquiryAutomationConfig] = useState<EnquiryAutomationConfig>(
+    DEFAULT_ENQUIRY_AUTOMATION_CONFIG
+  );
+  const [quotationPrefillEnquiry, setQuotationPrefillEnquiry] = useState<Enquiry | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [adjustmentNotes, setAdjustmentNotes] = useState<AdjustmentNote[]>([]);
   const [preSelectedInvoice, setPreSelectedInvoice] = useState<Invoice | null>(null);
@@ -145,6 +153,21 @@ const App: React.FC = () => {
       const cachedClosings = safeStorage.getJSON<MonthlySalesClosing[]>('carryint_monthly_closings', null);
       if (cachedClosings && cachedClosings.length > 0) setMonthlyClosings(cachedClosings);
 
+      const cachedEnquiries = safeStorage.getJSON<Enquiry[]>('carryint_enquiries', null);
+      if (cachedEnquiries && cachedEnquiries.length > 0) {
+        setEnquiries(sortEnquiriesNewestFirst(cachedEnquiries));
+      }
+
+      const cachedSignatures = safeStorage.getJSON<RepresentativeSignature[]>('carryint_rep_signatures', null);
+      if (cachedSignatures && cachedSignatures.length > 0) {
+        setRepresentativeSignatures(cachedSignatures);
+      }
+
+      const cachedEnquiryCfg = safeStorage.getJSON<EnquiryAutomationConfig>('carryint_enquiry_automation_config', null);
+      if (cachedEnquiryCfg) {
+        setEnquiryAutomationConfig({ ...DEFAULT_ENQUIRY_AUTOMATION_CONFIG, ...cachedEnquiryCfg });
+      }
+
       // 2. Fetch all live data from Supabase Cloud in parallel using Promise.allSettled
       // Guarantees mobile network fluctuations or missing tables never abort data loading
       const [
@@ -156,7 +179,10 @@ const App: React.FC = () => {
         expensesRes,
         adjustmentsRes,
         quotationsRes,
-        closingsRes
+        closingsRes,
+        enquiriesRes,
+        signaturesRes,
+        enquiryCfgRes
       ] = await Promise.allSettled([
         supabase.from('users').select('*'),
         supabase.from('company_info').select('*'),
@@ -166,7 +192,10 @@ const App: React.FC = () => {
         supabase.from('expenses').select('*'),
         supabase.from('adjustment_notes').select('*'),
         supabase.from('quotations').select('*'),
-        supabase.from('monthly_closings').select('*')
+        supabase.from('monthly_closings').select('*'),
+        supabase.from('enquiries').select('*').order('createdAt', { ascending: false }),
+        supabase.from('representative_signatures').select('*'),
+        supabase.from('enquiry_automation_settings').select('*').eq('id', 'default').maybeSingle()
       ]);
 
       // Process Users
@@ -287,6 +316,36 @@ const App: React.FC = () => {
         setMonthlyClosings(liveClosings);
         safeStorage.setJSON('carryint_monthly_closings', liveClosings);
       }
+
+      // Process Enquiries (Always sorted newest on top)
+      if (enquiriesRes.status === 'fulfilled' && enquiriesRes.value.data) {
+        const normalizedEnquiries = sortEnquiriesNewestFirst(
+          (enquiriesRes.value.data as any[]).map((e: any) => ({
+            ...e,
+            threadReferences: Array.isArray(e.threadReferences) ? e.threadReferences : [],
+            emailLogs: Array.isArray(e.emailLogs) ? e.emailLogs : [],
+          })) as Enquiry[]
+        );
+        setEnquiries(normalizedEnquiries);
+        safeStorage.setJSON('carryint_enquiries', normalizedEnquiries);
+      }
+
+      // Process Representative Email Signatures
+      if (signaturesRes.status === 'fulfilled' && signaturesRes.value.data) {
+        const liveSigs = signaturesRes.value.data as RepresentativeSignature[];
+        setRepresentativeSignatures(liveSigs);
+        safeStorage.setJSON('carryint_rep_signatures', liveSigs);
+      }
+
+      // Process Enquiry Automation Settings
+      if (enquiryCfgRes.status === 'fulfilled' && enquiryCfgRes.value.data) {
+        const mergedCfg = {
+          ...DEFAULT_ENQUIRY_AUTOMATION_CONFIG,
+          ...(enquiryCfgRes.value.data as Partial<EnquiryAutomationConfig>),
+        };
+        setEnquiryAutomationConfig(mergedCfg);
+        safeStorage.setJSON('carryint_enquiry_automation_config', mergedCfg);
+      }
     } catch (error) {
       console.error("Error loading data from Supabase:", error);
     } finally {
@@ -297,6 +356,53 @@ const App: React.FC = () => {
   useEffect(() => {
     loadData();
   }, []);
+
+  // Real-time Supabase subscription for live Website Enquiries (newest always projects to top)
+  useEffect(() => {
+    if (!currentUser) return;
+    const channel = supabase
+      .channel('carryint-enquiries-live')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'enquiries' },
+        (payload: any) => {
+          setEnquiries((prev) => {
+            let next = prev;
+            if (payload.eventType === 'INSERT' && payload.new) {
+              const incoming = {
+                ...payload.new,
+                threadReferences: Array.isArray(payload.new.threadReferences)
+                  ? payload.new.threadReferences
+                  : [],
+                emailLogs: Array.isArray(payload.new.emailLogs) ? payload.new.emailLogs : [],
+              } as Enquiry;
+              const withoutDup = prev.filter((item) => item.id !== incoming.id);
+              next = sortEnquiriesNewestFirst([incoming, ...withoutDup]);
+            } else if (payload.eventType === 'UPDATE' && payload.new) {
+              const updatedRow = {
+                ...payload.new,
+                threadReferences: Array.isArray(payload.new.threadReferences)
+                  ? payload.new.threadReferences
+                  : [],
+                emailLogs: Array.isArray(payload.new.emailLogs) ? payload.new.emailLogs : [],
+              } as Enquiry;
+              next = sortEnquiriesNewestFirst(
+                prev.map((item) => (item.id === updatedRow.id ? updatedRow : item))
+              );
+            } else if (payload.eventType === 'DELETE' && payload.old) {
+              next = prev.filter((item) => item.id !== payload.old.id);
+            }
+            safeStorage.setJSON('carryint_enquiries', next);
+            return next;
+          });
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [currentUser]);
 
   // Automatic Monthly Sales Closing Popup (Triggered within 3 days of month end or unclosed past month)
   useEffect(() => {
@@ -941,6 +1047,89 @@ const App: React.FC = () => {
     } else {
       setActiveTab('quotations');
     }
+
+    // If this quotation was created from a Website Enquiry, link it automatically
+    if (quotationPrefillEnquiry) {
+      const linkedEnquiry: Enquiry = {
+        ...quotationPrefillEnquiry,
+        linkedQuotationId: quotation.id,
+        linkedQuotationNumber: quotation.quotationNumber,
+        status: quotationPrefillEnquiry.status === 'NEW' ? 'IN_PROGRESS' : quotationPrefillEnquiry.status,
+        updatedAt: new Date().toISOString(),
+      };
+      handleUpdateEnquiry(linkedEnquiry);
+      setQuotationPrefillEnquiry(null);
+    }
+  };
+
+  const handleAddEnquiry = async (enquiry: Enquiry) => {
+    const updated = sortEnquiriesNewestFirst([enquiry, ...enquiries.filter((e) => e.id !== enquiry.id)]);
+    setEnquiries(updated);
+    safeStorage.setJSON('carryint_enquiries', updated);
+    try {
+      const { error } = await supabase.from('enquiries').upsert([enquiry]);
+      if (error) console.warn('Enquiries Supabase sync notice:', error.message);
+    } catch (e) {
+      console.warn('Enquiries Supabase sync skipped:', e);
+    }
+  };
+
+  const handleUpdateEnquiry = async (enquiry: Enquiry) => {
+    const updated = sortEnquiriesNewestFirst(
+      enquiries.map((e) => (e.id === enquiry.id ? enquiry : e))
+    );
+    setEnquiries(updated);
+    safeStorage.setJSON('carryint_enquiries', updated);
+    try {
+      const { error } = await supabase.from('enquiries').upsert([enquiry]);
+      if (error) console.warn('Enquiries Supabase update notice:', error.message);
+    } catch (e) {
+      console.warn('Enquiries Supabase update skipped:', e);
+    }
+  };
+
+  const handleDeleteEnquiry = async (id: string) => {
+    const updated = enquiries.filter((e) => e.id !== id);
+    setEnquiries(updated);
+    safeStorage.setJSON('carryint_enquiries', updated);
+    try {
+      const { error } = await supabase.from('enquiries').delete().eq('id', id);
+      if (error) console.warn('Enquiries Supabase delete notice:', error.message);
+    } catch (e) {
+      console.warn('Enquiries Supabase delete skipped:', e);
+    }
+  };
+
+  const handleSaveSignature = async (sig: RepresentativeSignature) => {
+    const exists = representativeSignatures.some((s) => s.userId === sig.userId);
+    const updated = exists
+      ? representativeSignatures.map((s) => (s.userId === sig.userId ? sig : s))
+      : [...representativeSignatures, sig];
+    setRepresentativeSignatures(updated);
+    safeStorage.setJSON('carryint_rep_signatures', updated);
+    try {
+      const { error } = await supabase.from('representative_signatures').upsert([sig]);
+      if (error) console.warn('Signatures Supabase sync notice:', error.message);
+    } catch (e) {
+      console.warn('Signatures Supabase sync skipped:', e);
+    }
+  };
+
+  const handleSaveAutomationConfig = async (cfg: EnquiryAutomationConfig) => {
+    setEnquiryAutomationConfig(cfg);
+    safeStorage.setJSON('carryint_enquiry_automation_config', cfg);
+    try {
+      const { error } = await supabase.from('enquiry_automation_settings').upsert([cfg]);
+      if (error) console.warn('Automation config Supabase sync notice:', error.message);
+    } catch (e) {
+      console.warn('Automation config Supabase sync skipped:', e);
+    }
+  };
+
+  const handleCreateQuotationFromEnquiry = (enquiry: Enquiry) => {
+    setEditingQuotation(null);
+    setQuotationPrefillEnquiry(enquiry);
+    setActiveTab('create-quotation');
   };
 
   const handleDeleteQuotation = async (id: string) => {
@@ -1194,12 +1383,33 @@ const App: React.FC = () => {
             }}
           />
         );
+      case 'enquiries':
+        return (
+          <EnquiriesManagement
+            enquiries={enquiries}
+            quotations={quotations}
+            users={users}
+            currentUser={currentUser}
+            companyInfo={companyInfo}
+            signatures={representativeSignatures}
+            automationConfig={enquiryAutomationConfig}
+            searchQuery={searchQuery}
+            onAddEnquiry={handleAddEnquiry}
+            onUpdateEnquiry={handleUpdateEnquiry}
+            onDeleteEnquiry={handleDeleteEnquiry}
+            onSaveSignature={handleSaveSignature}
+            onSaveAutomationConfig={handleSaveAutomationConfig}
+            onCreateQuotationFromEnquiry={handleCreateQuotationFromEnquiry}
+            onRefreshEnquiries={() => loadData(true)}
+          />
+        );
       case 'quotations':
         return (
           <QuotationManagement
             quotations={quotations}
             onAddNew={() => {
               setEditingQuotation(null);
+              setQuotationPrefillEnquiry(null);
               setActiveTab('create-quotation');
             }}
             onView={(q) => {
@@ -1208,6 +1418,7 @@ const App: React.FC = () => {
             }}
             onEdit={(q) => {
               setEditingQuotation(q);
+              setQuotationPrefillEnquiry(null);
               setActiveTab('create-quotation');
             }}
             onDelete={handleDeleteQuotation}
@@ -1222,12 +1433,14 @@ const App: React.FC = () => {
         return (
           <QuotationForm
             initialQuotation={editingQuotation}
+            prefillEnquiry={quotationPrefillEnquiry}
             existingQuotations={quotations}
             customers={customers}
             companyInfo={companyInfo}
             onSave={handleSaveQuotation}
             onCancel={() => {
               setEditingQuotation(null);
+              setQuotationPrefillEnquiry(null);
               setActiveTab('quotations');
             }}
             currentUserId={currentUser?.id}
@@ -2575,6 +2788,7 @@ const App: React.FC = () => {
         currentUser={currentUser}
         isMobileOrShort={isMobileOrShort}
         onLogout={handleLogout}
+        newEnquiriesCount={enquiries.filter((e) => e.status === 'NEW').length}
       />
 
       <main className={`min-h-screen min-h-[100dvh] w-full flex flex-col flex-1 relative overflow-x-hidden transition-[padding] duration-300 ease-out ${(!isMobileOrShort && isSidebarOpen) ? 'xl:pl-72' : 'pl-0'} ${activeTab === 'view-invoice' ? 'bg-white text-gray-900' : 'crm-black-orange-bg text-white'}`}>

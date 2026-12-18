@@ -394,3 +394,93 @@ export interface Quotation {
   auditLogs?: AuditLog[];
 }
 
+export type EnquiryServiceType =
+  | 'Air Cargo'
+  | 'Sea Cargo'
+  | 'Home Moving'
+  | 'Baggage Shipping';
+
+export type EnquiryStatus = 'NEW' | 'IN_PROGRESS' | 'QUOTED' | 'WON' | 'CLOSED';
+
+export interface EnquiryEmailLog {
+  id: string;
+  direction: 'OUTBOUND_AUTO' | 'OUTBOUND_QUOTE' | 'INTERNAL_ALERT';
+  fromEmail: string;
+  fromName?: string;
+  toEmail: string;
+  ccEmails?: string[];
+  subject: string;
+  bodyPreview?: string;
+  bodyHtml?: string;
+  messageId?: string;
+  inReplyTo?: string;
+  references?: string[];
+  conversationId?: string;
+  sentAt: string;
+  sentByUserId?: string;
+  sentByUserName?: string;
+  quotationNumber?: string;
+  deliveryStatus: 'SENT' | 'QUEUED' | 'FAILED' | 'OUTLOOK_DRAFT';
+  errorMessage?: string;
+}
+
+export interface Enquiry {
+  id: string;
+  enquiryNumber: string; // e.g. ENQ-2026-0001
+  pickupAddress: string; // City, Postal, Country (single box, required)
+  deliveryAddress: string; // City, Postal, Country (single box, required)
+  email: string; // Customer email (required)
+  phone?: string; // Contact phone (optional)
+  serviceType: EnquiryServiceType;
+  termsAccepted: boolean;
+  termsAcceptedAt: string;
+  termsUrl?: string;
+  source?: string; // e.g. 'WORDPRESS_WEB_FORM' | 'CRM_MANUAL'
+  status: EnquiryStatus;
+  assignedToUserId?: string;
+  assignedToName?: string;
+  linkedQuotationId?: string;
+  linkedQuotationNumber?: string;
+  notes?: string;
+  // Connected Outlook Email Thread Metadata
+  threadSubject: string;
+  threadRootMessageId?: string;
+  threadLastMessageId?: string;
+  threadConversationId?: string;
+  threadReferences?: string[];
+  emailLogs: EnquiryEmailLog[];
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface RepresentativeSignature {
+  userId: string;
+  userName: string;
+  outlookEmail: string;
+  jobTitle: string;
+  department?: string;
+  phone?: string;
+  whatsapp?: string;
+  website?: string;
+  customNote?: string;
+  customHtml?: string;
+  includeCompanyLogo: boolean;
+  enabled: boolean;
+  updatedAt: string;
+}
+
+export interface EnquiryAutomationConfig {
+  id: string;
+  companyInboxEmail: string;
+  termsUrl: string;
+  supabaseEdgeFunctionUrl: string;
+  replyEdgeFunctionUrl: string;
+  autoConfirmCustomer: boolean;
+  autoNotifyCompany: boolean;
+  connectedThreadMode: 'SINGLE_CC_THREAD' | 'THREAD_PLUS_INTERNAL';
+  allowedOrigins: string;
+  confirmationSubjectTemplate: string;
+  confirmationMessageIntro: string;
+  updatedAt?: string;
+}
+
