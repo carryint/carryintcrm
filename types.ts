@@ -491,6 +491,7 @@ export interface EnquiryAutomationConfig {
 }
 
 export type WebsiteFormLayout = 'horizontal' | 'vertical';
+export type WebsiteFormSizePreset = 'compact' | 'standard' | 'large';
 
 export interface WebsiteFormConfig {
   id: string;
@@ -498,6 +499,10 @@ export interface WebsiteFormConfig {
   layout: WebsiteFormLayout;
   defaultService?: EnquiryServiceType | '';
   embedFormat: 'iframe' | 'inline';
+  widthPx?: number;
+  heightPx?: number;
+  fullWidth?: boolean;
+  sizePreset?: WebsiteFormSizePreset;
   createdBy?: string;
   createdAt: string;
   updatedAt?: string;

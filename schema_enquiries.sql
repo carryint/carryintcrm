@@ -113,6 +113,10 @@ CREATE TABLE IF NOT EXISTS public.website_forms (
   layout TEXT NOT NULL DEFAULT 'horizontal',
   "defaultService" TEXT DEFAULT '',
   "embedFormat" TEXT NOT NULL DEFAULT 'iframe',
+  "widthPx" INTEGER DEFAULT 1120,
+  "heightPx" INTEGER DEFAULT 230,
+  "fullWidth" BOOLEAN DEFAULT false,
+  "sizePreset" TEXT DEFAULT 'standard',
   "createdBy" TEXT DEFAULT '',
   "createdAt" TEXT NOT NULL,
   "updatedAt" TEXT

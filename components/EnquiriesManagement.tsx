@@ -41,6 +41,7 @@ import {
   User,
   WebsiteFormConfig,
   WebsiteFormLayout,
+  WebsiteFormSizePreset,
 } from '../types';
 import {
   AddressSuggestion,
@@ -56,6 +57,7 @@ import {
   generateEnquiryNumber,
   generateWordPressEnquiryFormHtml,
   generateWordPressIframeEmbedHtml,
+  getRecommendedFormDimensions,
   renderSignatureHtml,
   searchAddressSuggestionsFree,
   sendThreadedOutlookReply,
@@ -172,15 +174,40 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
   const [healthStatus, setHealthStatus] = useState<BackendHealthStatus | null>(null);
   const [isCheckingHealth, setIsCheckingHealth] = useState(false);
 
-  // Custom Page Form Generator (Horizontal & Vertical Named Forms)
+  // Custom Page Form Generator (Horizontal & Vertical Named Forms + Custom Size Controls)
   const [genFormName, setGenFormName] = useState('');
   const [genFormLayout, setGenFormLayout] = useState<WebsiteFormLayout>('horizontal');
   const [genDefaultService, setGenDefaultService] = useState<'' | EnquiryServiceType>('');
   const [genEmbedFormat, setGenEmbedFormat] = useState<'iframe' | 'inline'>('iframe');
+  const [genSizePreset, setGenSizePreset] = useState<WebsiteFormSizePreset>('standard');
+  const [genWidthPx, setGenWidthPx] = useState<number>(1120);
+  const [genHeightPx, setGenHeightPx] = useState<number>(230);
+  const [genFullWidth, setGenFullWidth] = useState<boolean>(false);
   const [genError, setGenError] = useState('');
   const [activeGeneratedForm, setActiveGeneratedForm] = useState<WebsiteFormConfig | null>(null);
   const [genOutputTab, setGenOutputTab] = useState<'code' | 'preview'>('code');
   const [copiedGenHtml, setCopiedGenHtml] = useState(false);
+
+  const handleChangeGenLayout = (nextLayout: WebsiteFormLayout) => {
+    setGenFormLayout(nextLayout);
+    const rec = getRecommendedFormDimensions(nextLayout, genSizePreset);
+    setGenWidthPx(rec.widthPx);
+    setGenHeightPx(rec.heightPx);
+  };
+
+  const handleChangeGenScale = (nextScale: WebsiteFormSizePreset) => {
+    setGenSizePreset(nextScale);
+    const rec = getRecommendedFormDimensions(genFormLayout, nextScale);
+    setGenWidthPx(rec.widthPx);
+    setGenHeightPx(rec.heightPx);
+  };
+
+  const handleResetGenDimensions = () => {
+    const rec = getRecommendedFormDimensions(genFormLayout, genSizePreset);
+    setGenWidthPx(rec.widthPx);
+    setGenHeightPx(rec.heightPx);
+    setGenFullWidth(false);
+  };
 
   const generatedCustomFormHtml = useMemo(() => {
     if (!activeGeneratedForm) return '';
@@ -188,6 +215,10 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
       layout: activeGeneratedForm.layout,
       formName: activeGeneratedForm.name,
       defaultService: (activeGeneratedForm.defaultService || '') as '' | EnquiryServiceType,
+      widthPx: activeGeneratedForm.widthPx,
+      heightPx: activeGeneratedForm.heightPx,
+      fullWidth: activeGeneratedForm.fullWidth,
+      sizePreset: activeGeneratedForm.sizePreset || 'standard',
     };
     return activeGeneratedForm.embedFormat === 'iframe'
       ? generateWordPressIframeEmbedHtml(opts)
@@ -212,6 +243,10 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
       layout: genFormLayout,
       defaultService: genDefaultService,
       embedFormat: genEmbedFormat,
+      widthPx: Math.max(320, Math.min(1800, Math.round(genWidthPx || 1120))),
+      heightPx: Math.max(160, Math.min(900, Math.round(genHeightPx || 230))),
+      fullWidth: genFullWidth,
+      sizePreset: genSizePreset,
       createdBy: currentUser?.name || 'Admin',
       createdAt: existing ? existing.createdAt : nowIso,
       updatedAt: nowIso,
@@ -2106,7 +2141,7 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   <button
                     type="button"
-                    onClick={() => setGenFormLayout('horizontal')}
+                    onClick={() => handleChangeGenLayout('horizontal')}
                     className={`p-4 rounded-xl border-2 text-left transition-all cursor-pointer ${
                       genFormLayout === 'horizontal'
                         ? 'border-orange-600 bg-orange-50/60 ring-2 ring-orange-200'
@@ -2127,7 +2162,7 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                         {genFormLayout === 'horizontal' ? 'Selected' : 'Wide Bar'}
                       </span>
                     </div>
-                    {/* Mini visual mockup matching orange-gold horizontal banner */}
+                    {/* Mini visual mockup matching aligned 4-column orange-gold banner */}
                     <div className="rounded-lg p-2.5 bg-gradient-to-r from-[#ff5e00] via-[#ff7a14] to-[#ffd257] space-y-1.5 mb-2">
                       <div className="grid grid-cols-4 gap-1.5">
                         <div className="h-4 rounded bg-white/95" />
@@ -2135,22 +2170,24 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                         <div className="h-4 rounded bg-white/95" />
                         <div className="h-4 rounded bg-white/95" />
                       </div>
-                      <div className="grid grid-cols-5 gap-1.5">
+                      <div className="grid grid-cols-4 gap-1.5">
                         <div className="h-4 rounded bg-white/95" />
-                        <div className="h-4 rounded bg-white/95" />
-                        <div className="h-4 rounded bg-white/95" />
+                        <div className="grid grid-cols-2 gap-1">
+                          <div className="h-4 rounded bg-white/95" />
+                          <div className="h-4 rounded bg-white/95" />
+                        </div>
                         <div className="h-4 rounded bg-white/30 border border-white/50" />
                         <div className="h-4 rounded bg-[#ffd859] border border-slate-900" />
                       </div>
                     </div>
                     <p className="text-[11px] text-gray-600">
-                      Vibrant orange-gold full-width horizontal quote bar (2 aligned rows). Best for Home Page hero sections &amp; wide landing page banners.
+                      Vibrant orange-gold 4-column aligned horizontal quote bar (2 crisp rows). Best for Home Page hero sections &amp; wide banners.
                     </p>
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => setGenFormLayout('vertical')}
+                    onClick={() => handleChangeGenLayout('vertical')}
                     className={`p-4 rounded-xl border-2 text-left transition-all cursor-pointer ${
                       genFormLayout === 'vertical'
                         ? 'border-orange-600 bg-orange-50/60 ring-2 ring-orange-200'
@@ -2184,6 +2221,124 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                       Clean white card with orange header accent. Best for Contact Us pages, sidebars, and service detail columns.
                     </p>
                   </button>
+                </div>
+              </div>
+
+              {/* Form Size & Dimensions Arrangement Panel */}
+              <div className="rounded-xl border border-orange-200 bg-orange-50/40 p-4 space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-black uppercase tracking-wider text-orange-900">
+                      Arrange Form Size &amp; Dimensions
+                    </p>
+                    <p className="text-[11px] text-gray-600">
+                      Adjust scale, width, and height to fit your exact WordPress / Elementor section.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleResetGenDimensions}
+                    className="px-2.5 py-1 rounded-lg bg-white hover:bg-gray-100 border border-orange-200 text-[11px] font-bold text-orange-800 cursor-pointer"
+                  >
+                    Reset Auto Size
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+                  {/* Scale Preset */}
+                  <div className="lg:col-span-4 space-y-1.5">
+                    <label className="text-[11px] font-black uppercase text-gray-600">
+                      Form Size Scale
+                    </label>
+                    <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-white border border-orange-200">
+                      {(['compact', 'standard', 'large'] as const).map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => handleChangeGenScale(preset)}
+                          className={`py-1.5 rounded-lg text-[11px] font-black capitalize transition-all cursor-pointer ${
+                            genSizePreset === preset
+                              ? 'bg-orange-600 text-white shadow-sm'
+                              : 'text-slate-700 hover:bg-orange-50'
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Width Slider & Number */}
+                  <div className="lg:col-span-4 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[11px] font-black uppercase text-gray-600">
+                        Width {genFullWidth ? '(100% Full)' : `(${genWidthPx}px)`}
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-orange-800 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={genFullWidth}
+                          onChange={(e) => setGenFullWidth(e.target.checked)}
+                          className="accent-orange-600"
+                        />
+                        Full Width 100%
+                      </label>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="range"
+                        min={genFormLayout === 'horizontal' ? 680 : 360}
+                        max={genFormLayout === 'horizontal' ? 1500 : 1000}
+                        step={10}
+                        disabled={genFullWidth}
+                        value={genWidthPx}
+                        onChange={(e) => setGenWidthPx(Number(e.target.value))}
+                        className="flex-1 accent-orange-600 disabled:opacity-40"
+                      />
+                      <input
+                        type="number"
+                        min={320}
+                        max={1800}
+                        step={10}
+                        disabled={genFullWidth}
+                        value={genWidthPx}
+                        onChange={(e) => setGenWidthPx(Number(e.target.value) || 720)}
+                        className="w-20 px-2 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold text-slate-900 text-center disabled:opacity-50"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Height Slider & Number */}
+                  <div className="lg:col-span-4 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[11px] font-black uppercase text-gray-600">
+                        Iframe Height ({genHeightPx}px)
+                      </label>
+                      <span className="text-[10px] text-gray-500 font-semibold">
+                        Includes success bar
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="range"
+                        min={genFormLayout === 'horizontal' ? 170 : 440}
+                        max={genFormLayout === 'horizontal' ? 380 : 760}
+                        step={5}
+                        value={genHeightPx}
+                        onChange={(e) => setGenHeightPx(Number(e.target.value))}
+                        className="flex-1 accent-orange-600"
+                      />
+                      <input
+                        type="number"
+                        min={160}
+                        max={900}
+                        step={5}
+                        value={genHeightPx}
+                        onChange={(e) => setGenHeightPx(Number(e.target.value) || 230)}
+                        className="w-20 px-2 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-bold text-slate-900 text-center"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -2232,6 +2387,9 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                         Default: {activeGeneratedForm.defaultService}
                       </span>
                     )}
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200">
+                      Size: {activeGeneratedForm.fullWidth ? 'Full Width 100%' : `${activeGeneratedForm.widthPx || 1120}px`} &times; {activeGeneratedForm.heightPx || 230}px ({activeGeneratedForm.sizePreset || 'standard'})
+                    </span>
                   </div>
 
                   <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-gray-200">
@@ -2286,6 +2444,10 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                           layout: activeGeneratedForm.layout,
                           formName: activeGeneratedForm.name,
                           defaultService: activeGeneratedForm.defaultService || '',
+                          widthPx: activeGeneratedForm.widthPx,
+                          heightPx: activeGeneratedForm.heightPx,
+                          fullWidth: activeGeneratedForm.fullWidth,
+                          sizePreset: activeGeneratedForm.sizePreset || 'standard',
                         })}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -2302,15 +2464,29 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                     />
                   </div>
                 ) : activeGeneratedForm.layout === 'horizontal' ? (
-                  /* Full-width Horizontal Orange-Gradient Banner Preview */
-                  <div className="rounded-2xl p-5 bg-gradient-to-r from-[#ff5e00] via-[#ff7a14] to-[#ffd257] shadow-lg space-y-3">
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                  /* Aligned 4-Column Horizontal Orange-Gradient Banner Preview */
+                  <div
+                    style={{
+                      maxWidth: activeGeneratedForm.fullWidth
+                        ? '100%'
+                        : `${activeGeneratedForm.widthPx || 1120}px`,
+                    }}
+                    className={`mx-auto rounded-2xl bg-gradient-to-r from-[#ff5e00] via-[#ff7a14] to-[#ffd257] shadow-lg ${
+                      activeGeneratedForm.sizePreset === 'compact'
+                        ? 'p-3.5 space-y-2'
+                        : activeGeneratedForm.sizePreset === 'large'
+                        ? 'p-6 space-y-3.5'
+                        : 'p-4 sm:p-5 space-y-3'
+                    }`}
+                  >
+                    {/* Row 1: Exact 4 equal columns */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5 items-end">
                       <div className="space-y-1">
-                        <div className="flex items-center justify-between">
-                          <label className="text-xs font-bold text-white">
+                        <div className="flex items-center justify-between h-[18px]">
+                          <label className="text-[11.5px] font-bold text-white truncate">
                             Pickup Address <span className="text-yellow-200">*</span>
                           </label>
-                          <span className="text-[9px] font-bold text-white bg-white/20 px-1.5 py-0.5 rounded-full">
+                          <span className="text-[9px] font-bold text-white bg-white/20 px-1.5 py-0.5 rounded-full shrink-0">
                             Auto Postal
                           </span>
                         </div>
@@ -2321,11 +2497,11 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                         />
                       </div>
                       <div className="space-y-1">
-                        <div className="flex items-center justify-between">
-                          <label className="text-xs font-bold text-white">
+                        <div className="flex items-center justify-between h-[18px]">
+                          <label className="text-[11.5px] font-bold text-white truncate">
                             Delivery Address <span className="text-yellow-200">*</span>
                           </label>
-                          <span className="text-[9px] font-bold text-white bg-white/20 px-1.5 py-0.5 rounded-full">
+                          <span className="text-[9px] font-bold text-white bg-white/20 px-1.5 py-0.5 rounded-full shrink-0">
                             Auto Postal
                           </span>
                         </div>
@@ -2336,7 +2512,7 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-xs font-bold text-white block">
+                        <label className="text-[11.5px] font-bold text-white block h-[18px] leading-[18px]">
                           Email <span className="text-yellow-200">*</span>
                         </label>
                         <input
@@ -2346,7 +2522,7 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                         />
                       </div>
                       <div className="space-y-1">
-                        <label className="text-xs font-bold text-white block">
+                        <label className="text-[11.5px] font-bold text-white block h-[18px] leading-[18px]">
                           Contact <span className="text-white/80 font-normal">(Optional)</span>
                         </label>
                         <input
@@ -2357,9 +2533,10 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                      <div className="md:col-span-3 space-y-1">
-                        <label className="text-xs font-bold text-white block">
+                    {/* Row 2: Exact same 4 vertical column lines */}
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5 items-end">
+                      <div className="space-y-1">
+                        <label className="text-[11.5px] font-bold text-white block h-[18px] leading-[18px]">
                           Choose Service <span className="text-yellow-200">*</span>
                         </label>
                         <select
@@ -2375,28 +2552,30 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                           ))}
                         </select>
                       </div>
-                      <div className="md:col-span-2 space-y-1">
-                        <label className="text-xs font-bold text-white block">
-                          Approx. Weight <span className="text-white/80 font-normal">(Opt.)</span>
-                        </label>
-                        <input
-                          disabled
-                          placeholder="e.g. 25 kg"
-                          className="w-full h-9 px-3 rounded-lg bg-white text-xs text-slate-800 border border-white shadow-sm"
-                        />
+                      <div className="grid grid-cols-2 gap-2 items-end">
+                        <div className="space-y-1 min-w-0">
+                          <label className="text-[11px] font-bold text-white block h-[18px] leading-[18px] truncate">
+                            Approx. Wt <span className="text-white/80 font-normal">(Opt.)</span>
+                          </label>
+                          <input
+                            disabled
+                            placeholder="e.g. 25 kg"
+                            className="w-full h-9 px-2.5 rounded-lg bg-white text-xs text-slate-800 border border-white shadow-sm"
+                          />
+                        </div>
+                        <div className="space-y-1 min-w-0">
+                          <label className="text-[11px] font-bold text-white block h-[18px] leading-[18px] truncate">
+                            No. Of Boxes <span className="text-white/80 font-normal">(Opt.)</span>
+                          </label>
+                          <input
+                            disabled
+                            placeholder="e.g. 3"
+                            className="w-full h-9 px-2.5 rounded-lg bg-white text-xs text-slate-800 border border-white shadow-sm"
+                          />
+                        </div>
                       </div>
-                      <div className="md:col-span-2 space-y-1">
-                        <label className="text-xs font-bold text-white block">
-                          No. Of Boxes <span className="text-white/80 font-normal">(Opt.)</span>
-                        </label>
-                        <input
-                          disabled
-                          placeholder="e.g. 3"
-                          className="w-full h-9 px-3 rounded-lg bg-white text-xs text-slate-800 border border-white shadow-sm"
-                        />
-                      </div>
-                      <div className="md:col-span-3 space-y-1">
-                        <span className="text-xs font-bold text-white block">
+                      <div className="space-y-1">
+                        <span className="text-[11.5px] font-bold text-white block h-[18px] leading-[18px]">
                           Terms &amp; Conditions <span className="text-yellow-200">*</span>
                         </span>
                         <div className="h-9 px-2.5 rounded-lg bg-white/20 border border-white/40 flex items-center gap-2 text-[11px] text-white">
@@ -2406,7 +2585,7 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                           </span>
                         </div>
                       </div>
-                      <div className="md:col-span-2">
+                      <div>
                         <button
                           type="button"
                           disabled
@@ -2419,7 +2598,14 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                   </div>
                 ) : (
                   /* Vertical Card Preview */
-                  <div className="max-w-[680px] mx-auto bg-white rounded-xl border border-gray-200 border-t-4 border-t-orange-600 p-4 shadow-md space-y-2.5">
+                  <div
+                    style={{
+                      maxWidth: activeGeneratedForm.fullWidth
+                        ? '100%'
+                        : `${activeGeneratedForm.widthPx || 720}px`,
+                    }}
+                    className="mx-auto bg-white rounded-xl border border-gray-200 border-t-4 border-t-orange-600 p-4 shadow-md space-y-2.5"
+                  >
                     <div className="flex items-center justify-between border-b border-gray-100 pb-2">
                       <h4 className="text-sm font-black text-slate-900">
                         Get Your Free Shipping Quote ({activeGeneratedForm.name})
@@ -2489,6 +2675,11 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-gray-500">
                             <span>{wf.embedFormat === 'iframe' ? 'WP.com Safe Iframe' : 'Inline HTML'}</span>
+                            <span>&bull;</span>
+                            <span>
+                              {wf.fullWidth ? '100%' : `${wf.widthPx || (wf.layout === 'horizontal' ? 1120 : 720)}px`} &times;{' '}
+                              {wf.heightPx || (wf.layout === 'horizontal' ? 230 : 550)}px
+                            </span>
                             {wf.defaultService && (
                               <>
                                 <span>&bull;</span>
@@ -2502,11 +2693,19 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                           <button
                             type="button"
                             onClick={() => {
+                              const rec = getRecommendedFormDimensions(
+                                wf.layout,
+                                wf.sizePreset || 'standard'
+                              );
                               setActiveGeneratedForm(wf);
                               setGenFormName(wf.name);
                               setGenFormLayout(wf.layout);
                               setGenDefaultService((wf.defaultService as any) || '');
                               setGenEmbedFormat(wf.embedFormat);
+                              setGenSizePreset(wf.sizePreset || 'standard');
+                              setGenWidthPx(wf.widthPx || rec.widthPx);
+                              setGenHeightPx(wf.heightPx || rec.heightPx);
+                              setGenFullWidth(Boolean(wf.fullWidth));
                               setGenOutputTab('code');
                               setCopiedGenHtml(false);
                             }}
@@ -2520,6 +2719,10 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                               layout: wf.layout,
                               formName: wf.name,
                               defaultService: wf.defaultService || '',
+                              widthPx: wf.widthPx,
+                              heightPx: wf.heightPx,
+                              fullWidth: wf.fullWidth,
+                              sizePreset: wf.sizePreset || 'standard',
                             })}
                             target="_blank"
                             rel="noopener noreferrer"
