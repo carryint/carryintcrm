@@ -567,6 +567,13 @@ Deno.serve(async (req: Request) => {
     const numberOfBoxes = stripHeaderInjection(
       body.numberOfBoxes || body.number_of_boxes || ''
     ).slice(0, 30);
+    const formName = stripHeaderInjection(
+      body.formName || body.form_name || ''
+    ).slice(0, 120);
+    const formLayout =
+      String(body.formLayout || body.form_layout || '').toLowerCase() === 'horizontal'
+        ? 'horizontal'
+        : 'vertical';
     const termsAccepted = body.termsAccepted === true;
     const nowIso = new Date().toISOString();
 
@@ -664,6 +671,8 @@ Deno.serve(async (req: Request) => {
       serviceType,
       approximateWeight,
       numberOfBoxes,
+      formName,
+      formLayout,
       termsAccepted: true,
       termsAcceptedAt: body.termsAcceptedAt || nowIso,
       termsUrl,

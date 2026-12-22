@@ -21,7 +21,7 @@ import TrackingManagement from './components/TrackingManagement';
 import EnquiriesManagement from './components/EnquiriesManagement';
 import { supabase } from './supabase';
 import { safeStorage } from './safeStorage';
-import { Customer, Vendor, Invoice, CompanyInfo, User, Expense, AdjustmentNote, Quotation, PaymentStatus, MonthlySalesClosing, Enquiry, RepresentativeSignature, EnquiryAutomationConfig } from './types';
+import { Customer, Vendor, Invoice, CompanyInfo, User, Expense, AdjustmentNote, Quotation, PaymentStatus, MonthlySalesClosing, Enquiry, RepresentativeSignature, EnquiryAutomationConfig, WebsiteFormConfig } from './types';
 import { DEFAULT_ENQUIRY_AUTOMATION_CONFIG, sortEnquiriesNewestFirst } from './enquiryService';
 import { MonthlySalesClosingModal } from './components/MonthlySalesClosingModal';
 import { MonthlySalesClosingBanner } from './components/MonthlySalesClosingBanner';
@@ -98,6 +98,7 @@ const App: React.FC = () => {
   const [enquiryAutomationConfig, setEnquiryAutomationConfig] = useState<EnquiryAutomationConfig>(
     DEFAULT_ENQUIRY_AUTOMATION_CONFIG
   );
+  const [websiteForms, setWebsiteForms] = useState<WebsiteFormConfig[]>([]);
   const [quotationPrefillEnquiry, setQuotationPrefillEnquiry] = useState<Enquiry | null>(null);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [adjustmentNotes, setAdjustmentNotes] = useState<AdjustmentNote[]>([]);
@@ -168,6 +169,11 @@ const App: React.FC = () => {
         setEnquiryAutomationConfig({ ...DEFAULT_ENQUIRY_AUTOMATION_CONFIG, ...cachedEnquiryCfg });
       }
 
+      const cachedWebsiteForms = safeStorage.getJSON<WebsiteFormConfig[]>('carryint_website_forms', null);
+      if (cachedWebsiteForms && cachedWebsiteForms.length > 0) {
+        setWebsiteForms(cachedWebsiteForms);
+      }
+
       // 2. Fetch all live data from Supabase Cloud in parallel using Promise.allSettled
       // Guarantees mobile network fluctuations or missing tables never abort data loading
       const [
@@ -182,7 +188,8 @@ const App: React.FC = () => {
         closingsRes,
         enquiriesRes,
         signaturesRes,
-        enquiryCfgRes
+        enquiryCfgRes,
+        websiteFormsRes
       ] = await Promise.allSettled([
         supabase.from('users').select('*'),
         supabase.from('company_info').select('*'),
@@ -195,7 +202,8 @@ const App: React.FC = () => {
         supabase.from('monthly_closings').select('*'),
         supabase.from('enquiries').select('*').order('createdAt', { ascending: false }),
         supabase.from('representative_signatures').select('*'),
-        supabase.from('enquiry_automation_settings').select('*').eq('id', 'default').maybeSingle()
+        supabase.from('enquiry_automation_settings').select('*').eq('id', 'default').maybeSingle(),
+        supabase.from('website_forms').select('*').order('createdAt', { ascending: false })
       ]);
 
       // Process Users
@@ -345,6 +353,13 @@ const App: React.FC = () => {
         };
         setEnquiryAutomationConfig(mergedCfg);
         safeStorage.setJSON('carryint_enquiry_automation_config', mergedCfg);
+      }
+
+      // Process Named Website Forms
+      if (websiteFormsRes.status === 'fulfilled' && websiteFormsRes.value.data) {
+        const liveForms = websiteFormsRes.value.data as WebsiteFormConfig[];
+        setWebsiteForms(liveForms);
+        safeStorage.setJSON('carryint_website_forms', liveForms);
       }
     } catch (error) {
       console.error("Error loading data from Supabase:", error);
@@ -1126,6 +1141,30 @@ const App: React.FC = () => {
     }
   };
 
+  const handleSaveWebsiteForm = async (formCfg: WebsiteFormConfig) => {
+    const updated = [formCfg, ...websiteForms.filter((f) => f.id !== formCfg.id)];
+    setWebsiteForms(updated);
+    safeStorage.setJSON('carryint_website_forms', updated);
+    try {
+      const { error } = await supabase.from('website_forms').upsert([formCfg]);
+      if (error) console.warn('Website form Supabase sync notice:', error.message);
+    } catch (e) {
+      console.warn('Website form Supabase sync skipped:', e);
+    }
+  };
+
+  const handleDeleteWebsiteForm = async (id: string) => {
+    const updated = websiteForms.filter((f) => f.id !== id);
+    setWebsiteForms(updated);
+    safeStorage.setJSON('carryint_website_forms', updated);
+    try {
+      const { error } = await supabase.from('website_forms').delete().eq('id', id);
+      if (error) console.warn('Website form Supabase delete notice:', error.message);
+    } catch (e) {
+      console.warn('Website form Supabase delete skipped:', e);
+    }
+  };
+
   const handleCreateQuotationFromEnquiry = (enquiry: Enquiry) => {
     setEditingQuotation(null);
     setQuotationPrefillEnquiry(enquiry);
@@ -1399,6 +1438,9 @@ const App: React.FC = () => {
             onDeleteEnquiry={handleDeleteEnquiry}
             onSaveSignature={handleSaveSignature}
             onSaveAutomationConfig={handleSaveAutomationConfig}
+            websiteForms={websiteForms}
+            onSaveWebsiteForm={handleSaveWebsiteForm}
+            onDeleteWebsiteForm={handleDeleteWebsiteForm}
             onCreateQuotationFromEnquiry={handleCreateQuotationFromEnquiry}
             onRefreshEnquiries={() => loadData(true)}
           />

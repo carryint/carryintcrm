@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS public.enquiries (
   "serviceType" TEXT NOT NULL,
   "approximateWeight" TEXT DEFAULT '',
   "numberOfBoxes" TEXT DEFAULT '',
+  "formName" TEXT DEFAULT '',
+  "formLayout" TEXT DEFAULT 'vertical',
   "termsAccepted" BOOLEAN NOT NULL DEFAULT true,
   "termsAcceptedAt" TEXT NOT NULL,
   "termsUrl" TEXT DEFAULT 'https://carryint.com/terms-of-use/',
@@ -101,6 +103,28 @@ ALTER TABLE public.enquiry_automation_settings ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Allow all access to enquiry_automation_settings" ON public.enquiry_automation_settings;
 CREATE POLICY "Allow all access to enquiry_automation_settings"
   ON public.enquiry_automation_settings FOR ALL
+  USING (true)
+  WITH CHECK (true);
+
+-- 3B. NAMED WEBSITE FORMS (Horizontal & Vertical WordPress Form Generator)
+CREATE TABLE IF NOT EXISTS public.website_forms (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  layout TEXT NOT NULL DEFAULT 'horizontal',
+  "defaultService" TEXT DEFAULT '',
+  "embedFormat" TEXT NOT NULL DEFAULT 'iframe',
+  "createdBy" TEXT DEFAULT '',
+  "createdAt" TEXT NOT NULL,
+  "updatedAt" TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_website_forms_created_at_desc
+  ON public.website_forms ("createdAt" DESC);
+
+ALTER TABLE public.website_forms ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow all access to website_forms" ON public.website_forms;
+CREATE POLICY "Allow all access to website_forms"
+  ON public.website_forms FOR ALL
   USING (true)
   WITH CHECK (true);
 

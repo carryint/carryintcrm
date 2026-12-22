@@ -39,6 +39,8 @@ import {
   Quotation,
   RepresentativeSignature,
   User,
+  WebsiteFormConfig,
+  WebsiteFormLayout,
 } from '../types';
 import {
   AddressSuggestion,
@@ -47,6 +49,7 @@ import {
   DEFAULT_TERMS_URL,
   ENQUIRY_SERVICE_OPTIONS,
   buildDefaultSignature,
+  buildHostedQuoteFormUrl,
   buildQuoteEmailHtml,
   buildThreadSubject,
   checkEnquiryBackendHealth,
@@ -74,6 +77,9 @@ interface EnquiriesManagementProps {
   onDeleteEnquiry: (id: string) => void;
   onSaveSignature: (sig: RepresentativeSignature) => void;
   onSaveAutomationConfig: (cfg: EnquiryAutomationConfig) => void;
+  websiteForms?: WebsiteFormConfig[];
+  onSaveWebsiteForm?: (formCfg: WebsiteFormConfig) => void;
+  onDeleteWebsiteForm?: (id: string) => void;
   onCreateQuotationFromEnquiry: (enquiry: Enquiry) => void;
   onRefreshEnquiries?: () => void;
 }
@@ -109,6 +115,9 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
   onDeleteEnquiry,
   onSaveSignature,
   onSaveAutomationConfig,
+  websiteForms = [],
+  onSaveWebsiteForm,
+  onDeleteWebsiteForm,
   onCreateQuotationFromEnquiry,
   onRefreshEnquiries,
 }) => {
@@ -162,6 +171,86 @@ const EnquiriesManagement: React.FC<EnquiriesManagementProps> = ({
   const [showSetupSteps, setShowSetupSteps] = useState(false);
   const [healthStatus, setHealthStatus] = useState<BackendHealthStatus | null>(null);
   const [isCheckingHealth, setIsCheckingHealth] = useState(false);
+
+  // Custom Page Form Generator (Horizontal & Vertical Named Forms)
+  const [genFormName, setGenFormName] = useState('');
+  const [genFormLayout, setGenFormLayout] = useState<WebsiteFormLayout>('horizontal');
+  const [genDefaultService, setGenDefaultService] = useState<'' | EnquiryServiceType>('');
+  const [genEmbedFormat, setGenEmbedFormat] = useState<'iframe' | 'inline'>('iframe');
+  const [genError, setGenError] = useState('');
+  const [activeGeneratedForm, setActiveGeneratedForm] = useState<WebsiteFormConfig | null>(null);
+  const [genOutputTab, setGenOutputTab] = useState<'code' | 'preview'>('code');
+  const [copiedGenHtml, setCopiedGenHtml] = useState(false);
+
+  const generatedCustomFormHtml = useMemo(() => {
+    if (!activeGeneratedForm) return '';
+    const opts = {
+      layout: activeGeneratedForm.layout,
+      formName: activeGeneratedForm.name,
+      defaultService: (activeGeneratedForm.defaultService || '') as '' | EnquiryServiceType,
+    };
+    return activeGeneratedForm.embedFormat === 'iframe'
+      ? generateWordPressIframeEmbedHtml(opts)
+      : generateWordPressEnquiryFormHtml(configDraft, opts);
+  }, [activeGeneratedForm, configDraft]);
+
+  const handleGenerateNamedForm = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedName = genFormName.trim();
+    if (!trimmedName) {
+      setGenError('Please enter a Form Name (e.g., Home Page Hero Banner, Air Cargo Page, Contact Page).');
+      return;
+    }
+    setGenError('');
+    const nowIso = new Date().toISOString();
+    const existing = websiteForms.find(
+      (f) => f.name.toLowerCase() === trimmedName.toLowerCase() && f.layout === genFormLayout
+    );
+    const formRecord: WebsiteFormConfig = {
+      id: existing ? existing.id : generateId(),
+      name: trimmedName,
+      layout: genFormLayout,
+      defaultService: genDefaultService,
+      embedFormat: genEmbedFormat,
+      createdBy: currentUser?.name || 'Admin',
+      createdAt: existing ? existing.createdAt : nowIso,
+      updatedAt: nowIso,
+    };
+    if (onSaveWebsiteForm) {
+      onSaveWebsiteForm(formRecord);
+    }
+    setActiveGeneratedForm(formRecord);
+    setGenOutputTab('code');
+    setCopiedGenHtml(false);
+  };
+
+  const handleCopyGeneratedFormHtml = async () => {
+    if (!generatedCustomFormHtml) return;
+    try {
+      await navigator.clipboard.writeText(generatedCustomFormHtml);
+      setCopiedGenHtml(true);
+      setTimeout(() => setCopiedGenHtml(false), 2500);
+    } catch {
+      alert('Copy failed — please select and copy the HTML snippet manually.');
+    }
+  };
+
+  const handleDownloadGeneratedFormHtml = () => {
+    if (!generatedCustomFormHtml || !activeGeneratedForm) return;
+    const slug = activeGeneratedForm.name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'quote-form';
+    const blob = new Blob([generatedCustomFormHtml], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `carryint-${slug}-${activeGeneratedForm.layout}.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
   const handleCopyEnquiriesSql = async () => {
     const sql = `-- Run in Supabase SQL Editor (creates Enquiries, Signatures & Automation tables)
@@ -1086,6 +1175,11 @@ END $$;`;
                               Boxes: {enquiry.numberOfBoxes}
                             </span>
                           )}
+                          {enquiry.formName && (
+                            <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-purple-50 text-purple-800 border border-purple-200">
+                              Form: {enquiry.formName}
+                            </span>
+                          )}
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 inline-flex items-center gap-1">
                             <Link2 size={10} />
                             {threadCount} {threadCount === 1 ? 'email' : 'emails'} in thread
@@ -1909,6 +2003,555 @@ supabase functions deploy enquiry-outlook-reply --no-verify-jwt`}
                 )}
               </div>
             </div>
+          </div>
+
+          {/* =================================================================
+              SEPARATE SECTION: CUSTOM PAGE FORM GENERATOR (HORIZONTAL / VERTICAL)
+              ================================================================= */}
+          <div className="bg-white rounded-2xl border-2 border-orange-200 shadow-sm p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-100 pb-4">
+              <div>
+                <h3 className="text-lg font-black text-gray-900 flex items-center gap-2">
+                  <Sparkles size={19} className="text-orange-600" />
+                  Custom Page Form Generator (Horizontal &amp; Vertical Models)
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Create named WordPress forms for different website pages (e.g., Home Page Banner, Air Cargo Page, Contact Page) in either Horizontal Banner or Vertical Card view — with all fields, Auto Postal Code, CRM tracking, WhatsApp button &amp; email automation included.
+                </p>
+              </div>
+              <span className="text-[11px] font-black px-3 py-1 rounded-full bg-orange-50 text-orange-700 border border-orange-200 self-start sm:self-center shrink-0">
+                {websiteForms.length} Saved {websiteForms.length === 1 ? 'Form' : 'Forms'}
+              </span>
+            </div>
+
+            {/* Form Builder Controls */}
+            <form onSubmit={handleGenerateNamedForm} className="space-y-4">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                {/* Form Name */}
+                <div className="lg:col-span-5 space-y-1.5">
+                  <label className="text-[11px] font-black uppercase text-gray-600">
+                    Form Name (Website Page / Placement) <span className="text-red-600">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={genFormName}
+                    onChange={(e) => {
+                      setGenFormName(e.target.value);
+                      if (genError) setGenError('');
+                    }}
+                    placeholder="e.g. Home Page Hero Banner, Air Cargo Page, Contact Page"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 bg-amber-50/70 text-sm font-bold text-slate-900 outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white"
+                  />
+                  <p className="text-[11px] text-gray-500">
+                    Leads submitted from this form will be tagged with this name inside CRM Enquiries.
+                  </p>
+                </div>
+
+                {/* Default Service (Optional) */}
+                <div className="lg:col-span-3 space-y-1.5">
+                  <label className="text-[11px] font-black uppercase text-gray-600">
+                    Pre-select Service (Optional)
+                  </label>
+                  <select
+                    value={genDefaultService}
+                    onChange={(e) => setGenDefaultService(e.target.value as any)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-orange-500"
+                  >
+                    <option value="">Customer Chooses (Default)</option>
+                    {ENQUIRY_SERVICE_OPTIONS.map((svc) => (
+                      <option key={svc} value={svc}>
+                        Pre-select: {svc}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Embed Type */}
+                <div className="lg:col-span-4 space-y-1.5">
+                  <label className="text-[11px] font-black uppercase text-gray-600">
+                    WordPress Embed Format
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200">
+                    <button
+                      type="button"
+                      onClick={() => setGenEmbedFormat('iframe')}
+                      className={`px-2.5 py-2 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
+                        genEmbedFormat === 'iframe'
+                          ? 'bg-orange-600 text-white shadow-sm'
+                          : 'text-slate-700 hover:bg-white'
+                      }`}
+                    >
+                      WP.com Safe (Iframe)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGenEmbedFormat('inline')}
+                      className={`px-2.5 py-2 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                        genEmbedFormat === 'inline'
+                          ? 'bg-slate-900 text-white shadow-sm'
+                          : 'text-slate-700 hover:bg-white'
+                      }`}
+                    >
+                      Self-Hosted Inline
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Layout Model Selector Cards */}
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-black uppercase text-gray-600">
+                  Choose Form View / Layout Model <span className="text-red-600">*</span>
+                </label>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  <button
+                    type="button"
+                    onClick={() => setGenFormLayout('horizontal')}
+                    className={`p-4 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                      genFormLayout === 'horizontal'
+                        ? 'border-orange-600 bg-orange-50/60 ring-2 ring-orange-200'
+                        : 'border-gray-200 bg-white hover:border-orange-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className="text-sm font-black text-slate-900">
+                        Horizontal Banner View
+                      </span>
+                      <span
+                        className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
+                          genFormLayout === 'horizontal'
+                            ? 'bg-orange-600 text-white'
+                            : 'bg-gray-100 text-gray-600'
+                        }`}
+                      >
+                        {genFormLayout === 'horizontal' ? 'Selected' : 'Wide Bar'}
+                      </span>
+                    </div>
+                    {/* Mini visual mockup matching orange-gold horizontal banner */}
+                    <div className="rounded-lg p-2.5 bg-gradient-to-r from-[#ff5e00] via-[#ff7a14] to-[#ffd257] space-y-1.5 mb-2">
+                      <div className="grid grid-cols-4 gap-1.5">
+                        <div className="h-4 rounded bg-white/95" />
+                        <div className="h-4 rounded bg-white/95" />
+                        <div className="h-4 rounded bg-white/95" />
+                        <div className="h-4 rounded bg-white/95" />
+                      </div>
+                      <div className="grid grid-cols-5 gap-1.5">
+                        <div className="h-4 rounded bg-white/95" />
+                        <div className="h-4 rounded bg-white/95" />
+                        <div className="h-4 rounded bg-white/95" />
+                        <div className="h-4 rounded bg-white/30 border border-white/50" />
+                        <div className="h-4 rounded bg-[#ffd859] border border-slate-900" />
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-gray-600">
+                      Vibrant orange-gold full-width horizontal quote bar (2 aligned rows). Best for Home Page hero sections &amp; wide landing page banners.
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setGenFormLayout('vertical')}
+                    className={`p-4 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                      genFormLayout === 'vertical'
+                        ? 'border-orange-600 bg-orange-50/60 ring-2 ring-orange-200'
+                        : 'border-gray-200 bg-white hover:border-orange-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className="text-sm font-black text-slate-900">
+                        Vertical Card View
+                      </span>
+                      <span
+                        className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
+                          genFormLayout === 'vertical'
+                            ? 'bg-orange-600 text-white'
+                            : 'bg-gray-100 text-gray-600'
+                        }`}
+                      >
+                        {genFormLayout === 'vertical' ? 'Selected' : 'Classic Card'}
+                      </span>
+                    </div>
+                    {/* Mini visual mockup of vertical white card */}
+                    <div className="rounded-lg p-2.5 bg-slate-50 border border-slate-200 border-t-4 border-t-orange-600 space-y-1.5 mb-2 max-w-[200px]">
+                      <div className="h-3 rounded bg-slate-200 w-full" />
+                      <div className="grid grid-cols-2 gap-1">
+                        <div className="h-3 rounded bg-slate-200" />
+                        <div className="h-3 rounded bg-slate-200" />
+                      </div>
+                      <div className="h-3.5 rounded bg-orange-500 w-full" />
+                    </div>
+                    <p className="text-[11px] text-gray-600">
+                      Clean white card with orange header accent. Best for Contact Us pages, sidebars, and service detail columns.
+                    </p>
+                  </button>
+                </div>
+              </div>
+
+              {genError && (
+                <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-700 flex items-center gap-2">
+                  <AlertCircle size={15} />
+                  {genError}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-black flex items-center gap-2 shadow-md shadow-orange-500/20 cursor-pointer"
+                >
+                  <Code2 size={15} />
+                  Generate HTML Code
+                </button>
+                <span className="text-[11px] text-gray-500">
+                  Saves this named form and generates ready-to-paste WordPress HTML immediately.
+                </span>
+              </div>
+            </form>
+
+            {/* Generated Output Area (Code + Visual Preview) */}
+            {activeGeneratedForm && (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 sm:p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-black text-slate-900">
+                      Generated Form: {activeGeneratedForm.name}
+                    </span>
+                    <span
+                      className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${
+                        activeGeneratedForm.layout === 'horizontal'
+                          ? 'bg-orange-600 text-white'
+                          : 'bg-slate-900 text-white'
+                      }`}
+                    >
+                      {activeGeneratedForm.layout === 'horizontal'
+                        ? 'Horizontal Banner'
+                        : 'Vertical Card'}
+                    </span>
+                    {activeGeneratedForm.defaultService && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 border border-sky-200">
+                        Default: {activeGeneratedForm.defaultService}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-gray-200">
+                    <button
+                      type="button"
+                      onClick={() => setGenOutputTab('code')}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer ${
+                        genOutputTab === 'code'
+                          ? 'bg-slate-900 text-white'
+                          : 'text-gray-600 hover:bg-gray-100'
+                      }`}
+                    >
+                      <Code2 size={13} />
+                      HTML Code
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGenOutputTab('preview')}
+                      className={`px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer ${
+                        genOutputTab === 'preview'
+                          ? 'bg-orange-600 text-white'
+                          : 'text-gray-600 hover:bg-gray-100'
+                      }`}
+                    >
+                      <Eye size={13} />
+                      Visual Preview
+                    </button>
+                  </div>
+                </div>
+
+                {genOutputTab === 'code' ? (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleCopyGeneratedFormHtml}
+                        className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer"
+                      >
+                        {copiedGenHtml ? <Check size={14} /> : <Copy size={14} />}
+                        {copiedGenHtml ? 'Copied HTML Code!' : 'Copy HTML Code'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDownloadGeneratedFormHtml}
+                        className="px-4 py-2 rounded-xl bg-white hover:bg-gray-100 border border-gray-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Download size={14} />
+                        Download .html
+                      </button>
+                      <a
+                        href={buildHostedQuoteFormUrl({
+                          layout: activeGeneratedForm.layout,
+                          formName: activeGeneratedForm.name,
+                          defaultService: activeGeneratedForm.defaultService || '',
+                        })}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                      >
+                        Open Live Form <ExternalLink size={13} />
+                      </a>
+                    </div>
+                    <textarea
+                      readOnly
+                      value={generatedCustomFormHtml}
+                      rows={activeGeneratedForm.embedFormat === 'iframe' ? 9 : 16}
+                      className="w-full font-mono text-[11px] leading-relaxed bg-slate-950 text-amber-100 p-4 rounded-xl border border-slate-800 outline-none resize-y"
+                    />
+                  </div>
+                ) : activeGeneratedForm.layout === 'horizontal' ? (
+                  /* Full-width Horizontal Orange-Gradient Banner Preview */
+                  <div className="rounded-2xl p-5 bg-gradient-to-r from-[#ff5e00] via-[#ff7a14] to-[#ffd257] shadow-lg space-y-3">
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between">
+                          <label className="text-xs font-bold text-white">
+                            Pickup Address <span className="text-yellow-200">*</span>
+                          </label>
+                          <span className="text-[9px] font-bold text-white bg-white/20 px-1.5 py-0.5 rounded-full">
+                            Auto Postal
+                          </span>
+                        </div>
+                        <input
+                          disabled
+                          placeholder="City, Postal Code, Country"
+                          className="w-full h-9 px-3 rounded-lg bg-white text-xs text-slate-800 border border-white shadow-sm"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between">
+                          <label className="text-xs font-bold text-white">
+                            Delivery Address <span className="text-yellow-200">*</span>
+                          </label>
+                          <span className="text-[9px] font-bold text-white bg-white/20 px-1.5 py-0.5 rounded-full">
+                            Auto Postal
+                          </span>
+                        </div>
+                        <input
+                          disabled
+                          placeholder="City, Postal Code, Country"
+                          className="w-full h-9 px-3 rounded-lg bg-white text-xs text-slate-800 border border-white shadow-sm"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-white block">
+                          Email <span className="text-yellow-200">*</span>
+                        </label>
+                        <input
+                          disabled
+                          placeholder="you@example.com"
+                          className="w-full h-9 px-3 rounded-lg bg-white text-xs text-slate-800 border border-white shadow-sm"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-white block">
+                          Contact <span className="text-white/80 font-normal">(Optional)</span>
+                        </label>
+                        <input
+                          disabled
+                          placeholder="+971 50 000 0000"
+                          className="w-full h-9 px-3 rounded-lg bg-white text-xs text-slate-800 border border-white shadow-sm"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                      <div className="md:col-span-3 space-y-1">
+                        <label className="text-xs font-bold text-white block">
+                          Choose Service <span className="text-yellow-200">*</span>
+                        </label>
+                        <select
+                          disabled
+                          value={activeGeneratedForm.defaultService || ''}
+                          className="w-full h-9 px-3 rounded-lg bg-white text-xs text-slate-800 border border-white shadow-sm"
+                        >
+                          <option value="">-- Select service --</option>
+                          {ENQUIRY_SERVICE_OPTIONS.map((svc) => (
+                            <option key={svc} value={svc}>
+                              {svc}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="md:col-span-2 space-y-1">
+                        <label className="text-xs font-bold text-white block">
+                          Approx. Weight <span className="text-white/80 font-normal">(Opt.)</span>
+                        </label>
+                        <input
+                          disabled
+                          placeholder="e.g. 25 kg"
+                          className="w-full h-9 px-3 rounded-lg bg-white text-xs text-slate-800 border border-white shadow-sm"
+                        />
+                      </div>
+                      <div className="md:col-span-2 space-y-1">
+                        <label className="text-xs font-bold text-white block">
+                          No. Of Boxes <span className="text-white/80 font-normal">(Opt.)</span>
+                        </label>
+                        <input
+                          disabled
+                          placeholder="e.g. 3"
+                          className="w-full h-9 px-3 rounded-lg bg-white text-xs text-slate-800 border border-white shadow-sm"
+                        />
+                      </div>
+                      <div className="md:col-span-3 space-y-1">
+                        <span className="text-xs font-bold text-white block">
+                          Terms &amp; Conditions <span className="text-yellow-200">*</span>
+                        </span>
+                        <div className="h-9 px-2.5 rounded-lg bg-white/20 border border-white/40 flex items-center gap-2 text-[11px] text-white">
+                          <input type="checkbox" checked readOnly className="accent-slate-900" />
+                          <span className="truncate">
+                            Accept <span className="underline font-bold text-yellow-200">Terms &amp; Conditions</span>
+                          </span>
+                        </div>
+                      </div>
+                      <div className="md:col-span-2">
+                        <button
+                          type="button"
+                          disabled
+                          className="w-full h-9 rounded-lg bg-[#ffd859] border border-slate-900 text-slate-900 font-black text-xs shadow"
+                        >
+                          Get Free Quote
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  /* Vertical Card Preview */
+                  <div className="max-w-[680px] mx-auto bg-white rounded-xl border border-gray-200 border-t-4 border-t-orange-600 p-4 shadow-md space-y-2.5">
+                    <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+                      <h4 className="text-sm font-black text-slate-900">
+                        Get Your Free Shipping Quote ({activeGeneratedForm.name})
+                      </h4>
+                      <span className="bg-orange-50 text-orange-700 border border-orange-200 text-[10px] font-black uppercase px-2 py-0.5 rounded-full">
+                        24h Response
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 text-xs text-slate-600">
+                      <input disabled placeholder="Pickup Address * (City, Postal Code, Country)" className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50" />
+                      <input disabled placeholder="Delivery Address * (City, Postal Code, Country)" className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50" />
+                      <div className="grid grid-cols-2 gap-2">
+                        <input disabled placeholder="Email *" className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50" />
+                        <input disabled placeholder="Contact (Optional)" className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50" />
+                      </div>
+                      <select disabled value={activeGeneratedForm.defaultService || ''} className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50">
+                        <option value="">Choose Service *</option>
+                        {ENQUIRY_SERVICE_OPTIONS.map((svc) => (
+                          <option key={svc} value={svc}>{svc}</option>
+                        ))}
+                      </select>
+                      <div className="grid grid-cols-2 gap-2">
+                        <input disabled placeholder="Approximate Weight (Optional)" className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50" />
+                        <input disabled placeholder="No. Of Boxes (Optional)" className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50" />
+                      </div>
+                      <button type="button" disabled className="w-full py-2 rounded-lg bg-gradient-to-r from-orange-600 to-orange-500 text-white font-black text-xs">
+                        Get Free Quote
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Saved Named Website Forms List */}
+            {websiteForms.length > 0 && (
+              <div className="space-y-2.5 pt-2 border-t border-gray-100">
+                <h4 className="text-xs font-black uppercase tracking-wider text-gray-500">
+                  Saved Website Page Forms
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  {websiteForms.map((wf) => {
+                    const isSelected = activeGeneratedForm?.id === wf.id;
+                    return (
+                      <div
+                        key={wf.id}
+                        className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-all ${
+                          isSelected
+                            ? 'border-orange-500 bg-orange-50/50 ring-1 ring-orange-200'
+                            : 'border-gray-200 bg-white hover:border-orange-300'
+                        }`}
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="text-sm font-black text-slate-900 leading-snug">
+                              {wf.name}
+                            </p>
+                            <span
+                              className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full shrink-0 ${
+                                wf.layout === 'horizontal'
+                                  ? 'bg-orange-100 text-orange-800 border border-orange-300'
+                                  : 'bg-slate-100 text-slate-700 border border-slate-300'
+                              }`}
+                            >
+                              {wf.layout}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-gray-500">
+                            <span>{wf.embedFormat === 'iframe' ? 'WP.com Safe Iframe' : 'Inline HTML'}</span>
+                            {wf.defaultService && (
+                              <>
+                                <span>&bull;</span>
+                                <span className="font-bold text-sky-700">{wf.defaultService}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveGeneratedForm(wf);
+                              setGenFormName(wf.name);
+                              setGenFormLayout(wf.layout);
+                              setGenDefaultService((wf.defaultService as any) || '');
+                              setGenEmbedFormat(wf.embedFormat);
+                              setGenOutputTab('code');
+                              setCopiedGenHtml(false);
+                            }}
+                            className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            <Code2 size={12} />
+                            View / Copy HTML
+                          </button>
+                          <a
+                            href={buildHostedQuoteFormUrl({
+                              layout: wf.layout,
+                              formName: wf.name,
+                              defaultService: wf.defaultService || '',
+                            })}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="p-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200"
+                            title="Open Live Form"
+                          >
+                            <ExternalLink size={13} />
+                          </a>
+                          {onDeleteWebsiteForm && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (window.confirm(`Delete saved form "${wf.name}"?`)) {
+                                  onDeleteWebsiteForm(wf.id);
+                                  if (activeGeneratedForm?.id === wf.id) {
+                                    setActiveGeneratedForm(null);
+                                  }
+                                }
+                              }}
+                              className="p-1.5 rounded-lg bg-red-50 hover:bg-red-600 text-red-600 hover:text-white transition-colors cursor-pointer"
+                              title="Delete Form"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

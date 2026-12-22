@@ -6,6 +6,7 @@ import {
   Quotation,
   RepresentativeSignature,
   User,
+  WebsiteFormLayout,
 } from './types';
 import { formatCurrency } from './utils';
 
@@ -518,23 +519,72 @@ export const searchAddressSuggestionsFree = async (
  */
 export const HOSTED_QUOTE_FORM_URL = 'https://carryint.github.io/carryintcrm/quote-form.html';
 
+export interface WordPressFormRenderOptions {
+  layout?: WebsiteFormLayout;
+  formName?: string;
+  defaultService?: EnquiryServiceType | '';
+}
+
+export const buildHostedQuoteFormUrl = (options?: WordPressFormRenderOptions): string => {
+  const params = new URLSearchParams();
+  if (options?.layout === 'horizontal') {
+    params.set('layout', 'horizontal');
+  } else if (options?.layout === 'vertical') {
+    params.set('layout', 'vertical');
+  }
+  if (options?.formName && options.formName.trim()) {
+    params.set('formName', options.formName.trim());
+  }
+  if (options?.defaultService && options.defaultService.trim()) {
+    params.set('service', options.defaultService.trim());
+  }
+  const qs = params.toString();
+  return qs ? `${HOSTED_QUOTE_FORM_URL}?${qs}` : HOSTED_QUOTE_FORM_URL;
+};
+
 /**
  * Generates the recommended 1-tag WordPress.com / Elementor-safe iframe embed snippet.
- * Because WordPress.com strips inline <script> tags in HTML blocks, hosting the interactive
- * form over HTTPS on GitHub Pages guarantees 100% reliable button clicks, Postal Code
- * autocomplete, zero page reload, CRM projection, and automatic Resend emails.
+ * Supports both Vertical Card and Horizontal Orange-Gradient Banner layouts, plus
+ * named page tracking so CRM shows which website page generated each lead.
  */
-export const generateWordPressIframeEmbedHtml = (): string => `<!-- CARRYINT FREE SHIPPING QUOTE FORM (WordPress.com & Elementor Safe — Zero Scrollbar) -->
+export const generateWordPressIframeEmbedHtml = (
+  options?: WordPressFormRenderOptions
+): string => {
+  const layout: WebsiteFormLayout = options?.layout === 'horizontal' ? 'horizontal' : 'vertical';
+  const cleanName = (options?.formName || '').trim();
+  const safeNameAttr = escapeHtml(cleanName || 'Carryint Free Shipping Quote Form');
+  const commentLabel = cleanName
+    ? `CARRYINT QUOTE FORM: ${cleanName.replace(/-->/g, '')} (${
+        layout === 'horizontal' ? 'Horizontal Banner View' : 'Vertical Card View'
+      })`
+    : `CARRYINT FREE SHIPPING QUOTE FORM (WordPress.com & Elementor Safe — ${
+        layout === 'horizontal' ? 'Horizontal Banner View' : 'Zero Scrollbar'
+      })`;
+  const srcUrl = escapeHtml(buildHostedQuoteFormUrl(options));
+  const iframeStyle =
+    layout === 'horizontal'
+      ? 'width:100%;max-width:1180px;height:275px;border:0;border-radius:16px;display:block;margin:0 auto;overflow:hidden;background:transparent;'
+      : 'width:100%;max-width:720px;height:550px;border:0;border-radius:12px;display:block;margin:0 auto;overflow:hidden;background:transparent;';
+
+  return `<!-- ${commentLabel} -->
 <iframe
-  src="${HOSTED_QUOTE_FORM_URL}"
-  title="Carryint Free Shipping Quote Form"
+  src="${srcUrl}"
+  title="${safeNameAttr}"
   scrolling="no"
-  style="width:100%;max-width:720px;height:550px;border:0;border-radius:12px;display:block;margin:0 auto;overflow:hidden;background:transparent;"
+  style="${iframeStyle}"
   loading="lazy"
   referrerpolicy="strict-origin-when-cross-origin"
 ></iframe>`;
+};
 
-export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig): string => {
+export const generateWordPressEnquiryFormHtml = (
+  config: EnquiryAutomationConfig,
+  options?: WordPressFormRenderOptions
+): string => {
+  const layout: WebsiteFormLayout = options?.layout === 'horizontal' ? 'horizontal' : 'vertical';
+  const isHorizontal = layout === 'horizontal';
+  const formName = escapeHtml((options?.formName || '').trim());
+  const defaultService = (options?.defaultService || '').trim();
   const endpoint = escapeHtml(
     config.supabaseEdgeFunctionUrl || DEFAULT_ENQUIRY_AUTOMATION_CONFIG.supabaseEdgeFunctionUrl
   );
@@ -551,22 +601,46 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
 
   /* Compact, WordPress-safe CSS (zero blank lines so wpautop never injects <p>/<br>) */
   const cssBlock = [
-    '.cint-qf-wrap{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;max-width:700px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-top:4px solid #ea580c;border-radius:14px;padding:16px 20px;box-shadow:0 10px 28px rgba(15,23,42,.08);color:#0f172a;}',
+    isHorizontal
+      ? '.cint-qf-wrap{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;max-width:1180px;margin:0 auto;background:linear-gradient(100deg,#ff5e00 0%,#ff7b14 55%,#ffd257 100%);border:none;border-radius:16px;padding:18px 22px;box-shadow:0 12px 28px rgba(234,88,12,.22);color:#fff;}'
+      : '.cint-qf-wrap{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;max-width:700px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-top:4px solid #ea580c;border-radius:14px;padding:16px 20px;box-shadow:0 10px 28px rgba(15,23,42,.08);color:#0f172a;}',
     '.cint-qf-wrap *,.cint-qf-wrap *::before,.cint-qf-wrap *::after{box-sizing:border-box;}',
     '.cint-qf-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #f1f5f9;}',
     '.cint-qf-badge{display:inline-block;background:#fff7ed;color:#c2410c;border:1px solid #fed7aa;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:999px;}',
     '.cint-qf-title{margin:0;font-size:17px;line-height:1.25;font-weight:800;color:#0f172a;}',
-    '.cint-qf-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;}',
+    '.cint-qf-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;}',
     '.cint-qf-row-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end;}',
+    isHorizontal
+      ? '.cint-qf-hrow-1{display:grid;grid-template-columns:1.35fr 1.35fr 1.1fr .9fr;gap:12px;align-items:end;}'
+      : '',
+    isHorizontal
+      ? '.cint-qf-hrow-2{display:grid;grid-template-columns:1.1fr .8fr .75fr 1.2fr .95fr;gap:12px;align-items:end;}'
+      : '',
+    isHorizontal
+      ? '@media(max-width:860px){.cint-qf-hrow-1,.cint-qf-hrow-2{grid-template-columns:repeat(2,minmax(0,1fr));}}'
+      : '',
+    isHorizontal
+      ? '@media(max-width:520px){.cint-qf-hrow-1,.cint-qf-hrow-2{grid-template-columns:1fr;}}'
+      : '',
     '.cint-qf-field{display:flex;flex-direction:column;gap:4px;position:relative;min-width:0;width:100%;}',
     '.cint-qf-label-row{display:flex;align-items:center;justify-content:space-between;gap:6px;}',
-    '.cint-qf-label{font-size:12px;font-weight:700;color:#1e293b;display:flex;align-items:center;gap:3px;}',
-    '.cint-qf-req{color:#dc2626;font-weight:800;}',
-    '.cint-qf-opt{color:#64748b;font-weight:500;font-size:11px;}',
-    '.cint-qf-geo-tag{font-size:10px;font-weight:700;color:#ea580c;background:#fff7ed;border:1px solid #fed7aa;padding:1px 6px;border-radius:999px;white-space:nowrap;}',
+    isHorizontal
+      ? '.cint-qf-label{font-size:12px;font-weight:700;color:#fff;display:flex;align-items:center;gap:3px;text-shadow:0 1px 2px rgba(0,0,0,.14);}'
+      : '.cint-qf-label{font-size:12px;font-weight:700;color:#1e293b;display:flex;align-items:center;gap:3px;}',
+    isHorizontal ? '.cint-qf-req{color:#fef08a;font-weight:800;}' : '.cint-qf-req{color:#dc2626;font-weight:800;}',
+    isHorizontal
+      ? '.cint-qf-opt{color:rgba(255,255,255,.85);font-weight:500;font-size:10.5px;}'
+      : '.cint-qf-opt{color:#64748b;font-weight:500;font-size:11px;}',
+    isHorizontal
+      ? '.cint-qf-geo-tag{font-size:9.5px;font-weight:700;color:#fff;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35);padding:1px 6px;border-radius:999px;white-space:nowrap;}'
+      : '.cint-qf-geo-tag{font-size:10px;font-weight:700;color:#ea580c;background:#fff7ed;border:1px solid #fed7aa;padding:1px 6px;border-radius:999px;white-space:nowrap;}',
     '.cint-qf-input-wrap{position:relative;}',
-    '.cint-qf-input,.cint-qf-select{display:block;width:100%;height:36px;padding:0 11px;font-family:inherit;font-size:13px;line-height:1.3;color:#0f172a;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;outline:none;margin:0;transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease;}',
-    '.cint-qf-input:focus,.cint-qf-select:focus{background:#fff;border-color:#ea580c;box-shadow:0 0 0 3px rgba(234,88,12,.15);}',
+    isHorizontal
+      ? '.cint-qf-input,.cint-qf-select{display:block;width:100%;height:40px;padding:0 12px;font-family:inherit;font-size:13px;line-height:1.3;color:#0f172a;background:#fff;border:1.5px solid rgba(255,255,255,.92);border-radius:9px;outline:none;margin:0;box-shadow:0 2px 6px rgba(0,0,0,.06);transition:border-color .16s ease,box-shadow .16s ease;}'
+      : '.cint-qf-input,.cint-qf-select{display:block;width:100%;height:36px;padding:0 11px;font-family:inherit;font-size:13px;line-height:1.3;color:#0f172a;background:#f8fafc;border:1.5px solid #cbd5e1;border-radius:8px;outline:none;margin:0;transition:border-color .16s ease,box-shadow .16s ease,background-color .16s ease;}',
+    isHorizontal
+      ? '.cint-qf-input:focus,.cint-qf-select:focus{background:#fff;border-color:#111827;box-shadow:0 0 0 3px rgba(17,24,39,.15);}'
+      : '.cint-qf-input:focus,.cint-qf-select:focus{background:#fff;border-color:#ea580c;box-shadow:0 0 0 3px rgba(234,88,12,.15);}',
     '.cint-qf-ac-list{display:none;position:absolute;left:0;right:0;top:calc(100% + 3px);z-index:9999;background:#fff;border:1.5px solid #fdba74;border-radius:10px;box-shadow:0 14px 30px rgba(15,23,42,.16);max-height:210px;overflow-y:auto;padding:4px;}',
     '.cint-qf-ac-list.is-open{display:block;}',
     '.cint-qf-ac-item{width:100%;text-align:left;background:transparent;border:none;border-radius:7px;padding:7px 9px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:inherit;font-size:12.5px;color:#0f172a;transition:background-color .12s ease;}',
@@ -574,25 +648,35 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
     '.cint-qf-ac-main{font-weight:600;color:#0f172a;line-height:1.3;}',
     '.cint-qf-ac-zip{flex-shrink:0;font-size:10.5px;font-weight:800;color:#c2410c;background:#ffedd5;border:1px solid #fdba74;padding:1px 6px;border-radius:999px;white-space:nowrap;}',
     '.cint-qf-ac-meta{padding:5px 9px;font-size:11px;color:#64748b;}',
-    '.cint-qf-verified{display:none;font-size:11px;font-weight:600;color:#047857;margin:0;}',
+    isHorizontal
+      ? '.cint-qf-verified{display:none;font-size:10.5px;font-weight:700;color:#fef9c3;margin:0;}'
+      : '.cint-qf-verified{display:none;font-size:11px;font-weight:600;color:#047857;margin:0;}',
     '.cint-qf-verified.is-visible{display:block;}',
-    '.cint-qf-terms{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:11.5px;line-height:1.4;color:#334155;cursor:pointer;}',
-    '.cint-qf-terms input[type="checkbox"]{margin-top:2px;width:15px;height:15px;accent-color:#ea580c;flex-shrink:0;cursor:pointer;}',
-    '.cint-qf-terms a{color:#ea580c;font-weight:700;text-decoration:underline;}',
-    '.cint-qf-btn{width:100%;border:none;border-radius:9px;padding:10px 16px;font-size:14px;font-weight:800;color:#fff;background:linear-gradient(135deg,#ea580c 0%,#f97316 100%);cursor:pointer;box-shadow:0 6px 16px rgba(234,88,12,.25);transition:transform .15s ease,box-shadow .15s ease,opacity .15s ease;}',
-    '.cint-qf-btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 8px 20px rgba(234,88,12,.34);}',
+    isHorizontal
+      ? '.cint-qf-terms{display:flex;align-items:center;gap:7px;min-height:40px;padding:6px 10px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.32);border-radius:9px;font-size:11.5px;line-height:1.3;color:#fff;cursor:pointer;}'
+      : '.cint-qf-terms{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-size:11.5px;line-height:1.4;color:#334155;cursor:pointer;}',
+    '.cint-qf-terms input[type="checkbox"]{width:15px;height:15px;margin:0;accent-color:#111827;flex-shrink:0;cursor:pointer;}',
+    isHorizontal
+      ? '.cint-qf-terms a{color:#fef08a;font-weight:800;text-decoration:underline;}'
+      : '.cint-qf-terms a{color:#ea580c;font-weight:700;text-decoration:underline;}',
+    isHorizontal
+      ? '.cint-qf-btn{width:100%;height:40px;border:1.5px solid #1f2937;border-radius:9px;padding:0 16px;font-family:inherit;font-size:14px;font-weight:800;color:#111827;background:#ffd859;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.12);transition:transform .15s ease,background-color .15s ease,opacity .15s ease;}'
+      : '.cint-qf-btn{width:100%;border:none;border-radius:9px;padding:10px 16px;font-size:14px;font-weight:800;color:#fff;background:linear-gradient(135deg,#ea580c 0%,#f97316 100%);cursor:pointer;box-shadow:0 6px 16px rgba(234,88,12,.25);transition:transform .15s ease,box-shadow .15s ease,opacity .15s ease;}',
+    isHorizontal
+      ? '.cint-qf-btn:hover:not(:disabled){transform:translateY(-1px);background:#ffe07d;}'
+      : '.cint-qf-btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 8px 20px rgba(234,88,12,.34);}',
     '.cint-qf-btn:disabled{opacity:.65;cursor:not-allowed;}',
     '.cint-qf-privacy{margin:2px 0 0;font-size:10.5px;color:#64748b;text-align:center;}',
     '@keyframes cintPopIn{0%{opacity:0;transform:translateY(8px) scale(.97);}100%{opacity:1;transform:translateY(0) scale(1);}}',
-    '.cint-qf-status{display:none;margin-top:6px;padding:12px 14px;border-radius:10px;font-size:12.5px;line-height:1.45;position:relative;animation:cintPopIn .25s ease-out;}',
+    '.cint-qf-status{display:none;margin-top:6px;padding:10px 14px;border-radius:10px;font-size:12.5px;line-height:1.45;position:relative;animation:cintPopIn .25s ease-out;}',
     '.cint-qf-status.is-success{display:block;background:#ecfdf5;border:1.5px solid #10b981;border-left:5px solid #059669;color:#065f46;box-shadow:0 8px 22px rgba(5,150,105,.16);}',
     '.cint-qf-status.is-error{display:block;background:#fef2f2;border:1.5px solid #fca5a5;border-left:5px solid #dc2626;color:#991b1b;}',
     '.cint-qf-status-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px;}',
-    '.cint-qf-status-title{font-weight:800;font-size:13.5px;}',
+    '.cint-qf-status-title{font-weight:800;font-size:13px;}',
     '.cint-qf-status-close{background:transparent;border:none;color:inherit;font-size:16px;font-weight:800;line-height:1;cursor:pointer;padding:0 4px;opacity:.7;}',
     '.cint-qf-status-close:hover{opacity:1;}',
     '.cint-qf-hp{position:absolute!important;left:-9999px!important;width:1px!important;height:1px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important;}',
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 
   /* WordPress-safe inline JS: ZERO blank lines, ZERO // comments, ZERO fragile regex escapes */
   const jsBlock = [
@@ -606,6 +690,8 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
     `var SUBJECT_TPL="${subjectTpl}";`,
     `var AUTOCOMPLETE_MODE="${autocompleteMode}";`,
     `var GOOGLE_MAPS_API_KEY="${googleKey}";`,
+    `var FORM_NAME="${formName}";`,
+    `var FORM_LAYOUT="${layout}";`,
     'var ALLOWED_SERVICES=["Air Cargo","Sea Cargo","Home Moving","Baggage Shipping"];',
     'var form=document.getElementById("cint-quote-form");',
     'var btn=document.getElementById("cint-submit-btn");',
@@ -797,7 +883,7 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
     '  var refNo="ENQ-"+new Date().getFullYear()+"-"+String(Date.now()).slice(-4);',
     '  var id=makeFallbackId();',
     '  var subject=SUBJECT_TPL.split("{{enquiryNumber}}").join(refNo).split("{{serviceType}}").join(payload.serviceType);',
-    '  var row={id:id,enquiryNumber:refNo,pickupAddress:payload.pickupAddress,deliveryAddress:payload.deliveryAddress,email:payload.email.toLowerCase(),phone:payload.phone||"",serviceType:payload.serviceType,approximateWeight:payload.approximateWeight||"",numberOfBoxes:payload.numberOfBoxes||"",termsAccepted:true,termsAcceptedAt:payload.termsAcceptedAt||nowIso,termsUrl:TERMS_URL,source:"WORDPRESS_WEB_FORM",status:"NEW",threadSubject:subject,threadRootMessageId:"<"+id+"@carryint.com>",threadLastMessageId:"<"+id+"@carryint.com>",threadReferences:["<"+id+"@carryint.com>"],emailLogs:[{id:"log-"+id,direction:"OUTBOUND_AUTO",fromEmail:COMPANY_INBOX,fromName:"Carryint Quotes Desk",toEmail:payload.email.toLowerCase(),ccEmails:[COMPANY_INBOX],subject:subject,bodyPreview:"Submitted via WordPress form.",sentAt:nowIso,deliveryStatus:"QUEUED"}],createdAt:nowIso,updatedAt:nowIso};',
+    '  var row={id:id,enquiryNumber:refNo,pickupAddress:payload.pickupAddress,deliveryAddress:payload.deliveryAddress,email:payload.email.toLowerCase(),phone:payload.phone||"",serviceType:payload.serviceType,approximateWeight:payload.approximateWeight||"",numberOfBoxes:payload.numberOfBoxes||"",formName:FORM_NAME,formLayout:FORM_LAYOUT,termsAccepted:true,termsAcceptedAt:payload.termsAcceptedAt||nowIso,termsUrl:TERMS_URL,source:"WORDPRESS_WEB_FORM",status:"NEW",threadSubject:subject,threadRootMessageId:"<"+id+"@carryint.com>",threadLastMessageId:"<"+id+"@carryint.com>",threadReferences:["<"+id+"@carryint.com>"],emailLogs:[{id:"log-"+id,direction:"OUTBOUND_AUTO",fromEmail:COMPANY_INBOX,fromName:"Carryint Quotes Desk",toEmail:payload.email.toLowerCase(),ccEmails:[COMPANY_INBOX],subject:subject,bodyPreview:"Submitted via WordPress form.",sentAt:nowIso,deliveryStatus:"QUEUED"}],createdAt:nowIso,updatedAt:nowIso};',
     '  return fetch(SUPABASE_REST_FALLBACK,{method:"POST",mode:"cors",credentials:"omit",headers:{"Content-Type":"application/json","Accept":"application/json","apikey":SUPABASE_PUBLISHABLE_KEY,"Authorization":"Bearer "+SUPABASE_PUBLISHABLE_KEY,"Prefer":"return=minimal"},body:JSON.stringify(row)}).then(function(r){',
     '    if(!r.ok){return r.text().then(function(txt){throw new Error("CRM_FALLBACK_HTTP_"+r.status+": "+txt);});}',
     '    return{ok:true,enquiryNumber:refNo,emailSent:false,viaFallback:true};',
@@ -833,7 +919,7 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
     '  if(honeypot.length>0){showStatus("success","Enquiry Submitted Successfully!","Thank you! Our team will contact you within 24 hours (next working hours).");form.reset();return false;}',
     '  isSubmitting=true;btn.disabled=true;btn.textContent="Submitting your request...";',
     '  statusBox.className="cint-qf-status";statusBox.textContent="";',
-    '  var payload={pickupAddress:pickupAddress,deliveryAddress:deliveryAddress,email:email,phone:phone,serviceType:serviceType,approximateWeight:approximateWeight,numberOfBoxes:numberOfBoxes,termsAccepted:true,termsAcceptedAt:new Date().toISOString(),termsUrl:TERMS_URL,website_url:honeypot,elapsedMs:Date.now()-formLoadedAt,pageUrl:window.location.origin+window.location.pathname};',
+    '  var payload={pickupAddress:pickupAddress,deliveryAddress:deliveryAddress,email:email,phone:phone,serviceType:serviceType,approximateWeight:approximateWeight,numberOfBoxes:numberOfBoxes,formName:FORM_NAME,formLayout:FORM_LAYOUT,termsAccepted:true,termsAcceptedAt:new Date().toISOString(),termsUrl:TERMS_URL,website_url:honeypot,elapsedMs:Date.now()-formLoadedAt,pageUrl:window.location.origin+window.location.pathname};',
     '  fetch(ENDPOINT,{method:"POST",mode:"cors",credentials:"omit",referrerPolicy:"strict-origin-when-cross-origin",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(payload)}).then(function(response){',
     '    if(response.status===404){throw new Error("EDGE_NOT_DEPLOYED");}',
     '    return response.json().catch(function(){return{};}).then(function(data){',
@@ -867,7 +953,94 @@ export const generateWordPressEnquiryFormHtml = (config: EnquiryAutomationConfig
     '})();',
   ].join('\n');
 
-  return `<!-- CARRYINT SECURE QUOTE FORM FOR WORDPRESS (Custom HTML / Elementor HTML) -->
+  const serviceOptionsHtml = ENQUIRY_SERVICE_OPTIONS.map(
+    (svc) =>
+      `        <option value="${escapeHtml(svc)}"${defaultService === svc ? ' selected' : ''}>${escapeHtml(svc)}</option>`
+  ).join('\n');
+
+  const formCommentName = formName
+    ? `CARRYINT SECURE QUOTE FORM: ${formName} (${isHorizontal ? 'Horizontal Banner View' : 'Vertical Card View'})`
+    : `CARRYINT SECURE QUOTE FORM FOR WORDPRESS (${isHorizontal ? 'Horizontal Banner View' : 'Vertical Card View'})`;
+
+  if (isHorizontal) {
+    return `<!-- ${formCommentName} -->
+<div id="carryint-quote-widget" class="cint-qf-wrap">
+  <style>
+${cssBlock}
+  </style>
+  <form id="cint-quote-form" class="cint-qf-grid" onsubmit="return false;" novalidate autocomplete="on">
+    <div class="cint-qf-hp" aria-hidden="true">
+      <label for="cint-website-url">Website</label>
+      <input id="cint-website-url" name="website_url" type="text" tabindex="-1" autocomplete="off" />
+    </div>
+    <div class="cint-qf-hrow-1">
+      <div class="cint-qf-field">
+        <div class="cint-qf-label-row">
+          <label class="cint-qf-label" for="cint-pickup">Pickup Address <span class="cint-qf-req">*</span></label>
+          ${autocompleteMode !== 'OFF' ? '<span class="cint-qf-geo-tag">&#128205; Auto Postal</span>' : ''}
+        </div>
+        <div class="cint-qf-input-wrap">
+          <input id="cint-pickup" name="pickupAddress" type="text" class="cint-qf-input" placeholder="City, Postal Code, Country" autocomplete="off" maxlength="280" required />
+          <div id="cint-pickup-list" class="cint-qf-ac-list" role="listbox" aria-label="Pickup address suggestions"></div>
+        </div>
+        <p id="cint-pickup-verified" class="cint-qf-verified"></p>
+      </div>
+      <div class="cint-qf-field">
+        <div class="cint-qf-label-row">
+          <label class="cint-qf-label" for="cint-delivery">Delivery Address <span class="cint-qf-req">*</span></label>
+          ${autocompleteMode !== 'OFF' ? '<span class="cint-qf-geo-tag">&#128205; Auto Postal</span>' : ''}
+        </div>
+        <div class="cint-qf-input-wrap">
+          <input id="cint-delivery" name="deliveryAddress" type="text" class="cint-qf-input" placeholder="City, Postal Code, Country" autocomplete="off" maxlength="280" required />
+          <div id="cint-delivery-list" class="cint-qf-ac-list" role="listbox" aria-label="Delivery address suggestions"></div>
+        </div>
+        <p id="cint-delivery-verified" class="cint-qf-verified"></p>
+      </div>
+      <div class="cint-qf-field">
+        <label class="cint-qf-label" for="cint-email">Email <span class="cint-qf-req">*</span></label>
+        <input id="cint-email" name="email" type="email" class="cint-qf-input" placeholder="you@example.com" autocomplete="email" maxlength="160" required />
+      </div>
+      <div class="cint-qf-field">
+        <label class="cint-qf-label" for="cint-phone">Contact <span class="cint-qf-opt">(Optional)</span></label>
+        <input id="cint-phone" name="phone" type="tel" class="cint-qf-input" placeholder="+971 50 000 0000" autocomplete="tel" maxlength="40" />
+      </div>
+    </div>
+    <div class="cint-qf-hrow-2">
+      <div class="cint-qf-field">
+        <label class="cint-qf-label" for="cint-service">Choose Service <span class="cint-qf-req">*</span></label>
+        <select id="cint-service" name="serviceType" class="cint-qf-select" required>
+          <option value="">-- Select service --</option>
+${serviceOptionsHtml}
+        </select>
+      </div>
+      <div class="cint-qf-field">
+        <label class="cint-qf-label" for="cint-weight">Approx. Weight <span class="cint-qf-opt">(Opt.)</span></label>
+        <input id="cint-weight" name="approximateWeight" type="text" class="cint-qf-input" placeholder="e.g. 25 kg" maxlength="60" />
+      </div>
+      <div class="cint-qf-field">
+        <label class="cint-qf-label" for="cint-boxes">No. Of Boxes <span class="cint-qf-opt">(Opt.)</span></label>
+        <input id="cint-boxes" name="numberOfBoxes" type="text" inputmode="numeric" class="cint-qf-input" placeholder="e.g. 3" maxlength="30" />
+      </div>
+      <div class="cint-qf-field">
+        <span class="cint-qf-label">Terms &amp; Conditions <span class="cint-qf-req">*</span></span>
+        <label class="cint-qf-terms" for="cint-terms">
+          <input id="cint-terms" name="termsAccepted" type="checkbox" required />
+          <span>Accept <a href="${termsUrl}" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a></span>
+        </label>
+      </div>
+      <div class="cint-qf-field">
+        <button id="cint-submit-btn" type="button" class="cint-qf-btn">Get Free Quote</button>
+      </div>
+    </div>
+    <div id="cint-status" class="cint-qf-status" role="status" aria-live="polite"></div>
+  </form>
+  <script>
+${jsBlock}
+  </script>
+</div>`;
+  }
+
+  return `<!-- ${formCommentName} -->
 <div id="carryint-quote-widget" class="cint-qf-wrap">
   <style>
 ${cssBlock}
@@ -917,10 +1090,7 @@ ${cssBlock}
       <label class="cint-qf-label" for="cint-service">Choose Service <span class="cint-qf-req">*</span></label>
       <select id="cint-service" name="serviceType" class="cint-qf-select" required>
         <option value="">-- Select a shipping service --</option>
-        <option value="Air Cargo">Air Cargo</option>
-        <option value="Sea Cargo">Sea Cargo</option>
-        <option value="Home Moving">Home Moving</option>
-        <option value="Baggage Shipping">Baggage Shipping</option>
+${serviceOptionsHtml}
       </select>
     </div>
     <div class="cint-qf-row-2">

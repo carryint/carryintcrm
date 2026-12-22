@@ -434,6 +434,8 @@ export interface Enquiry {
   serviceType: EnquiryServiceType;
   approximateWeight?: string; // Approximate cargo weight (optional)
   numberOfBoxes?: string; // Number of boxes / packages (optional)
+  formName?: string; // Named website form / page where lead originated
+  formLayout?: 'horizontal' | 'vertical';
   termsAccepted: boolean;
   termsAcceptedAt: string;
   termsUrl?: string;
@@ -485,6 +487,19 @@ export interface EnquiryAutomationConfig {
   confirmationMessageIntro: string;
   addressAutocompleteMode?: 'GOOGLE_WITH_FALLBACK' | 'FREE_ONLY' | 'OFF';
   googleMapsApiKey?: string;
+  updatedAt?: string;
+}
+
+export type WebsiteFormLayout = 'horizontal' | 'vertical';
+
+export interface WebsiteFormConfig {
+  id: string;
+  name: string;
+  layout: WebsiteFormLayout;
+  defaultService?: EnquiryServiceType | '';
+  embedFormat: 'iframe' | 'inline';
+  createdBy?: string;
+  createdAt: string;
   updatedAt?: string;
 }
 

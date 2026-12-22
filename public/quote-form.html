@@ -308,6 +308,165 @@
       opacity: 0 !important;
       pointer-events: none !important;
     }
+    .cint-qf-terms-head { display: none; }
+    .cint-qf-terms-wrap { display: contents; }
+    .cint-qf-submit-wrap { display: contents; }
+
+    /* =====================================================================
+       HORIZONTAL BANNER VIEW (?layout=horizontal)
+       Matches vibrant Carryint orange-to-amber horizontal bar with all fields
+       ===================================================================== */
+    .cint-qf-wrap.is-horizontal {
+      max-width: 1180px;
+      background: linear-gradient(100deg, #ff5e00 0%, #ff7a14 55%, #ffd257 100%);
+      border: none;
+      border-top: none;
+      border-radius: 16px;
+      padding: 16px 22px;
+      box-shadow: 0 10px 26px rgba(234, 88, 12, 0.22);
+      color: #ffffff;
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-header,
+    .cint-qf-wrap.is-horizontal .cint-qf-privacy {
+      display: none;
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-grid {
+      display: grid;
+      grid-template-columns: repeat(24, minmax(0, 1fr));
+      column-gap: 12px;
+      row-gap: 10px;
+      align-items: end;
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-row-2 {
+      display: contents;
+    }
+    .cint-qf-wrap.is-horizontal .cint-f-pickup { grid-column: span 7; }
+    .cint-qf-wrap.is-horizontal .cint-f-delivery { grid-column: span 7; }
+    .cint-qf-wrap.is-horizontal .cint-f-email { grid-column: span 6; }
+    .cint-qf-wrap.is-horizontal .cint-f-phone { grid-column: span 4; }
+    .cint-qf-wrap.is-horizontal .cint-f-service { grid-column: span 5; }
+    .cint-qf-wrap.is-horizontal .cint-f-weight { grid-column: span 4; }
+    .cint-qf-wrap.is-horizontal .cint-f-boxes { grid-column: span 3; }
+    .cint-qf-wrap.is-horizontal .cint-qf-terms-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      grid-column: span 7;
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-terms-head {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.3;
+      min-height: 16px;
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-submit-wrap {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      grid-column: span 5;
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-status {
+      grid-column: 1 / -1;
+      margin-top: 2px;
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-label {
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-req {
+      color: #fef08a;
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-opt {
+      color: rgba(255, 255, 255, 0.88);
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-geo-tag {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.38);
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-input,
+    .cint-qf-wrap.is-horizontal .cint-qf-select {
+      height: 38px;
+      background-color: #ffffff;
+      border: 1.5px solid rgba(255, 255, 255, 0.95);
+      border-radius: 9px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.07);
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-input:focus,
+    .cint-qf-wrap.is-horizontal .cint-qf-select:focus {
+      border-color: #111827;
+      box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.16);
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-verified {
+      color: #fef9c3;
+      position: absolute;
+      top: calc(100% + 1px);
+      left: 2px;
+      font-size: 9.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-terms {
+      height: 38px;
+      min-height: 38px;
+      padding: 0 10px;
+      background: rgba(255, 255, 255, 0.17);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 9px;
+      color: #ffffff;
+      font-size: 11.5px;
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-terms input[type="checkbox"] {
+      accent-color: #111827;
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-terms a {
+      color: #fef08a;
+      font-weight: 800;
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-btn {
+      height: 38px;
+      background: #ffd859;
+      color: #111827;
+      border: 1.5px solid #1f2937;
+      border-radius: 9px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+      font-weight: 800;
+    }
+    .cint-qf-wrap.is-horizontal .cint-qf-btn:hover:not(:disabled) {
+      background: #ffe27a;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+    }
+    @media (max-width: 860px) {
+      .cint-qf-wrap.is-horizontal .cint-qf-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .cint-qf-wrap.is-horizontal .cint-f-pickup,
+      .cint-qf-wrap.is-horizontal .cint-f-delivery,
+      .cint-qf-wrap.is-horizontal .cint-f-email,
+      .cint-qf-wrap.is-horizontal .cint-f-phone,
+      .cint-qf-wrap.is-horizontal .cint-f-service,
+      .cint-qf-wrap.is-horizontal .cint-f-weight,
+      .cint-qf-wrap.is-horizontal .cint-f-boxes,
+      .cint-qf-wrap.is-horizontal .cint-qf-terms-wrap {
+        grid-column: span 1;
+      }
+      .cint-qf-wrap.is-horizontal .cint-qf-submit-wrap {
+        grid-column: 1 / -1;
+      }
+    }
+    @media (max-width: 540px) {
+      html, body { overflow-y: auto; }
+      .cint-qf-wrap.is-horizontal { padding: 14px; }
+      .cint-qf-wrap.is-horizontal .cint-qf-grid { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -323,7 +482,7 @@
         <input id="cint-website-url" name="website_url" type="text" tabindex="-1" autocomplete="off" />
       </div>
 
-      <div class="cint-qf-field">
+      <div class="cint-qf-field cint-f-pickup">
         <div class="cint-qf-label-row">
           <label class="cint-qf-label" for="cint-pickup">Pickup Address <span class="cint-qf-req">*</span></label>
           <span id="cint-geo-badge-1" class="cint-qf-geo-tag">&#128205; Auto Postal Code</span>
@@ -335,7 +494,7 @@
         <p id="cint-pickup-verified" class="cint-qf-verified"></p>
       </div>
 
-      <div class="cint-qf-field">
+      <div class="cint-qf-field cint-f-delivery">
         <div class="cint-qf-label-row">
           <label class="cint-qf-label" for="cint-delivery">Delivery Address <span class="cint-qf-req">*</span></label>
           <span id="cint-geo-badge-2" class="cint-qf-geo-tag">&#128205; Auto Postal Code</span>
@@ -348,17 +507,17 @@
       </div>
 
       <div class="cint-qf-row-2">
-        <div class="cint-qf-field">
+        <div class="cint-qf-field cint-f-email">
           <label class="cint-qf-label" for="cint-email">Email <span class="cint-qf-req">*</span></label>
           <input id="cint-email" name="email" type="email" class="cint-qf-input" placeholder="you@example.com" autocomplete="email" maxlength="160" required />
         </div>
-        <div class="cint-qf-field">
+        <div class="cint-qf-field cint-f-phone">
           <label class="cint-qf-label" for="cint-phone">Contact <span class="cint-qf-opt">(Optional)</span></label>
           <input id="cint-phone" name="phone" type="tel" class="cint-qf-input" placeholder="+971 50 000 0000" autocomplete="tel" maxlength="40" />
         </div>
       </div>
 
-      <div class="cint-qf-field">
+      <div class="cint-qf-field cint-f-service">
         <label class="cint-qf-label" for="cint-service">Choose Service <span class="cint-qf-req">*</span></label>
         <select id="cint-service" name="serviceType" class="cint-qf-select" required>
           <option value="">-- Select a shipping service --</option>
@@ -370,26 +529,31 @@
       </div>
 
       <div class="cint-qf-row-2">
-        <div class="cint-qf-field">
+        <div class="cint-qf-field cint-f-weight">
           <label class="cint-qf-label" for="cint-weight">Approximate Weight <span class="cint-qf-opt">(Optional)</span></label>
           <input id="cint-weight" name="approximateWeight" type="text" class="cint-qf-input" placeholder="e.g. 25 kg" maxlength="60" />
         </div>
-        <div class="cint-qf-field">
+        <div class="cint-qf-field cint-f-boxes">
           <label class="cint-qf-label" for="cint-boxes">No. Of Boxes <span class="cint-qf-opt">(Optional)</span></label>
           <input id="cint-boxes" name="numberOfBoxes" type="text" inputmode="numeric" class="cint-qf-input" placeholder="e.g. 3" maxlength="30" />
         </div>
       </div>
 
-      <label class="cint-qf-terms" for="cint-terms">
-        <input id="cint-terms" name="termsAccepted" type="checkbox" required />
-        <span>
-          I accept Carryint's
-          <a id="cint-terms-link" href="https://carryint.com/terms-of-use/" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>.
-          <span class="cint-qf-req">*</span>
-        </span>
-      </label>
+      <div class="cint-qf-terms-wrap">
+        <span class="cint-qf-terms-head">Terms &amp; Conditions <span class="cint-qf-req">*</span></span>
+        <label class="cint-qf-terms" for="cint-terms">
+          <input id="cint-terms" name="termsAccepted" type="checkbox" required />
+          <span>
+            I accept Carryint's
+            <a id="cint-terms-link" href="https://carryint.com/terms-of-use/" target="_blank" rel="noopener noreferrer">Terms &amp; Conditions</a>.
+            <span class="cint-qf-req">*</span>
+          </span>
+        </label>
+      </div>
 
-      <button id="cint-submit-btn" type="button" class="cint-qf-btn">Get Free Quote</button>
+      <div class="cint-qf-submit-wrap">
+        <button id="cint-submit-btn" type="button" class="cint-qf-btn">Get Free Quote</button>
+      </div>
 
       <div id="cint-status" class="cint-qf-status" role="status" aria-live="polite"></div>
 
@@ -407,6 +571,29 @@
       var AUTOCOMPLETE_MODE = "GOOGLE_WITH_FALLBACK";
       var GOOGLE_MAPS_API_KEY = "";
       var ALLOWED_SERVICES = ["Air Cargo", "Sea Cargo", "Home Moving", "Baggage Shipping"];
+
+      /* Parse URL query options (?layout=horizontal|vertical&formName=...&service=...) */
+      var urlParams = new URLSearchParams(window.location.search || "");
+      var FORM_LAYOUT = (urlParams.get("layout") || "vertical").toLowerCase() === "horizontal" ? "horizontal" : "vertical";
+      var FORM_NAME = (urlParams.get("formName") || "").trim().slice(0, 120);
+      var DEFAULT_SERVICE = (urlParams.get("service") || "").trim();
+
+      var widgetWrap = document.getElementById("carryint-quote-widget");
+      if (widgetWrap && FORM_LAYOUT === "horizontal") {
+        widgetWrap.className = "cint-qf-wrap is-horizontal";
+        var pInput = document.getElementById("cint-pickup");
+        var dInput = document.getElementById("cint-delivery");
+        var b1 = document.getElementById("cint-geo-badge-1");
+        var b2 = document.getElementById("cint-geo-badge-2");
+        if (pInput) pInput.placeholder = "City, Postal Code, Country";
+        if (dInput) dInput.placeholder = "City, Postal Code, Country";
+        if (b1) b1.textContent = "\uD83D\uDCCD Auto Postal";
+        if (b2) b2.textContent = "\uD83D\uDCCD Auto Postal";
+      }
+      if (DEFAULT_SERVICE && ALLOWED_SERVICES.indexOf(DEFAULT_SERVICE) !== -1) {
+        var initServiceEl = document.getElementById("cint-service");
+        if (initServiceEl) initServiceEl.value = DEFAULT_SERVICE;
+      }
 
       var form = document.getElementById("cint-quote-form");
       var btn = document.getElementById("cint-submit-btn");
@@ -803,6 +990,8 @@
           serviceType: serviceType,
           approximateWeight: approximateWeight,
           numberOfBoxes: numberOfBoxes,
+          formName: FORM_NAME,
+          formLayout: FORM_LAYOUT,
           termsAccepted: true,
           termsAcceptedAt: new Date().toISOString(),
           termsUrl: TERMS_URL,
@@ -837,6 +1026,10 @@
                 " and our team will contact you within 24 hours (next working hours)."
             );
             form.reset();
+            if (DEFAULT_SERVICE && ALLOWED_SERVICES.indexOf(DEFAULT_SERVICE) !== -1) {
+              var sReset = document.getElementById("cint-service");
+              if (sReset) sReset.value = DEFAULT_SERVICE;
+            }
             var v1 = document.getElementById("cint-pickup-verified");
             var v2 = document.getElementById("cint-delivery-verified");
             if (v1) { v1.textContent = ""; v1.className = "cint-qf-verified"; }
