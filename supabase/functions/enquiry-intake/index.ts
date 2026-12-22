@@ -18,6 +18,7 @@ const ALLOWED_SERVICES = new Set([
 
 const DEFAULT_COMPANY_INBOX = 'info@carryint.com';
 const DEFAULT_TERMS_URL = 'https://carryint.com/terms-of-use/';
+const DEFAULT_WHATSAPP_NUMBER = '+971565997212';
 
 const escapeHtml = (input = ''): string =>
   String(input)
@@ -224,6 +225,40 @@ async function sendRootOutlookConfirmation(params: {
   throw new Error('RESEND_API_KEY is not configured yet in Supabase Edge Function Secrets.');
 }
 
+function buildWhatsAppQuickChatUrl(params: {
+  whatsappNumber: string;
+  enquiryNumber: string;
+  pickupAddress: string;
+  deliveryAddress: string;
+  email: string;
+  phone: string;
+  serviceType: string;
+  approximateWeight: string;
+  numberOfBoxes: string;
+}): string {
+  const digits = String(params.whatsappNumber || DEFAULT_WHATSAPP_NUMBER).replace(/\D/g, '') || '971565997212';
+  const lines = [
+    'Hello Carryint Team, I have submitted a quote enquiry and would like a quick response:',
+    '',
+    `*Enquiry Ref:* ${params.enquiryNumber}`,
+    `*Service:* ${params.serviceType}`,
+    `*Pickup Address:* ${params.pickupAddress}`,
+    `*Delivery Address:* ${params.deliveryAddress}`,
+    `*Email:* ${params.email}`,
+  ];
+  if (params.phone) {
+    lines.push(`*Contact:* ${params.phone}`);
+  }
+  if (params.approximateWeight) {
+    lines.push(`*Approximate Weight:* ${params.approximateWeight}`);
+  }
+  if (params.numberOfBoxes) {
+    lines.push(`*No. Of Boxes:* ${params.numberOfBoxes}`);
+  }
+  lines.push('', 'Please assist me with the quotation. Thank you!');
+  return `https://wa.me/${digits}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
 function buildConfirmationEmailHtml(params: {
   enquiryNumber: string;
   pickupAddress: string;
@@ -237,8 +272,21 @@ function buildConfirmationEmailHtml(params: {
   termsUrl: string;
   introText: string;
   companyInbox: string;
+  whatsappNumber: string;
 }): string {
   const submittedReadable = new Date(params.submittedAt).toUTCString();
+  const whatsappUrl = buildWhatsAppQuickChatUrl({
+    whatsappNumber: params.whatsappNumber,
+    enquiryNumber: params.enquiryNumber,
+    pickupAddress: params.pickupAddress,
+    deliveryAddress: params.deliveryAddress,
+    email: params.email,
+    phone: params.phone,
+    serviceType: params.serviceType,
+    approximateWeight: params.approximateWeight,
+    numberOfBoxes: params.numberOfBoxes,
+  });
+  const whatsappDisplay = '+971 56 599 7212';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -379,6 +427,41 @@ function buildConfirmationEmailHtml(params: {
       </td>
     </tr>
 
+    <!-- Quick Response WhatsApp Click-to-Chat CTA -->
+    <tr>
+      <td style="padding:20px 28px 0;">
+        <table cellpadding="0" cellspacing="0" border="0" width="100%" style="background-color:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;">
+          <tr>
+            <td align="center" style="padding:18px 20px;">
+              <div style="font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#047857;margin-bottom:5px;">
+                Instant Support &bull; Direct Representative Chat
+              </div>
+              <div style="font-size:15px;font-weight:800;color:#064e3b;margin-bottom:6px;">
+                For Quick Response, Click to Chat With Our Team via WhatsApp
+              </div>
+              <div style="font-size:12.5px;line-height:1.5;color:#065f46;margin-bottom:14px;">
+                Clicking the button below automatically sends your filled enquiry details straight to our Carryint representative so you can continue chatting right away.
+              </div>
+              <table cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;">
+                <tr>
+                  <td align="center" bgcolor="#25D366" style="background-color:#25D366;border-radius:10px;">
+                    <a href="${escapeHtml(
+                      whatsappUrl
+                    )}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 24px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:800;color:#ffffff;text-decoration:none;border-radius:10px;border:1px solid #16a34a;">
+                      &#128172;&nbsp; Chat With Our Team on WhatsApp
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <div style="font-size:11px;color:#047857;margin-top:9px;font-weight:600;">
+                WhatsApp Direct: ${escapeHtml(whatsappDisplay)}
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+
     <!-- What Happens Next -->
     <tr>
       <td style="padding:18px 28px 22px;font-size:13px;line-height:1.6;color:#334155;">
@@ -404,6 +487,11 @@ function buildConfirmationEmailHtml(params: {
             params.companyInbox
           )}" style="color:#ea580c;font-weight:700;text-decoration:none;">${escapeHtml(
     params.companyInbox
+  )}</a> &nbsp;|&nbsp;
+          <a href="${escapeHtml(
+            whatsappUrl
+          )}" target="_blank" rel="noopener noreferrer" style="color:#15803d;font-weight:700;text-decoration:none;">WhatsApp: ${escapeHtml(
+    whatsappDisplay
   )}</a> &nbsp;|&nbsp;
           <a href="https://carryint.com" target="_blank" rel="noopener noreferrer" style="color:#0f172a;font-weight:700;text-decoration:none;">www.carryint.com</a>
         </p>
@@ -545,6 +633,7 @@ Deno.serve(async (req: Request) => {
       .maybeSingle();
 
     const companyInbox = cfg?.companyInboxEmail || Deno.env.get('COMPANY_INBOX_EMAIL') || DEFAULT_COMPANY_INBOX;
+    const whatsappNumber = Deno.env.get('WHATSAPP_CHAT_NUMBER') || DEFAULT_WHATSAPP_NUMBER;
     const termsUrl = cfg?.termsUrl || DEFAULT_TERMS_URL;
     const subjectTemplate =
       cfg?.confirmationSubjectTemplate || 'Quote Enquiry Received [{{enquiryNumber}}] - {{serviceType}}';
@@ -611,6 +700,7 @@ Deno.serve(async (req: Request) => {
       termsUrl,
       introText,
       companyInbox,
+      whatsappNumber,
     });
 
     const generatedRootMsgId = `<enq-${enquiryId}@carryint.com>`;
